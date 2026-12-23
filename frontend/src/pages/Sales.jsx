@@ -1,0 +1,113 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CalendarDays, Edit3, Plus, Printer, RefreshCw, Search, ShoppingBag, Trash2 } from "lucide-react";
+import { api, getAllProducts } from "../services/api";
+import { date, dateTimeLocal, isoFromLocal, number } from "../utils/format";
+import Modal from "../components/common/Modal";
+import EmptyState from "../components/common/EmptyState";
+import Toast from "../components/common/Toast";
+import { printReport } from "../utils/print";
+
+const nowLocal = () => dateTimeLocal(new Date());
+const freshForm = () => ({ product_id: "", quantity: "1", sold_at: nowLocal() });
+
+export default function Sales() {
+  const [items, setItems] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [productFilter, setProductFilter] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [modal, setModal] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(freshForm());
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [error, setError] = useState("");
+
+  const loadProducts = useCallback(async () => {
+    try { setProducts((await getAllProducts()).filter((p) => p.is_active)); }
+    catch (err) { setError(err.message); }
+  }, []);
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    try {
+      const result = await api.sales({ search, product_id: productFilter || undefined, start_date: startDate || undefined, end_date: endDate || undefined, page: 1, page_size: 100 });
+      setItems(result.items || []);
+    } catch (err) { setError(err.message); }
+    finally { setLoading(false); }
+  }, [search, productFilter, startDate, endDate]);
+
+  useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
+  useEffect(() => { loadProducts(); }, [loadProducts]);
+  useEffect(() => {
+    const handler = () => { load(); loadProducts(); };
+    window.addEventListener("store-data-changed", handler);
+    return () => window.removeEventListener("store-data-changed", handler);
+  }, [load, loadProducts]);
+
+  const selectedProduct = useMemo(() => products.find((p) => p.id === form.product_id), [products, form.product_id]);
+  const openCreate = () => { setEditing(null); setForm({ ...freshForm(), product_id: products[0]?.id || "" }); setModal(true); };
+  const openEdit = (item) => { setEditing(item); setForm({ product_id: item.product_id, quantity: String(item.quantity), sold_at: dateTimeLocal(item.sold_at) }); setModal(true); };
+  const updateForm = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+
+  async function save(event) {
+    event.preventDefault(); setBusy(true);
+    try {
+      const quantity = Number(form.quantity);
+      if (!Number.isInteger(quantity) || quantity <= 0) throw new Error("Enter a whole number greater than zero.");
+      if (!form.product_id) throw new Error("Select a product.");
+      const payload = { product_id: form.product_id, quantity, sold_at: isoFromLocal(form.sold_at) };
+      if (editing) await api.updateSale(editing.id, payload);
+      else await api.createSale(payload);
+      setToast({ message: editing ? "Sale updated and inventory reconciled." : "Sale recorded and stock deducted." });
+      setModal(false); await Promise.all([load(), loadProducts()]);
+    } catch (err) { setToast({ type: "error", message: err.message }); }
+    finally { setBusy(false); }
+  }
+
+  async function remove(item) {
+    if (!window.confirm(`Delete this sale of ${item.quantity} units? The quantity will be returned to inventory.`)) return;
+    try { await api.deleteSale(item.id); setToast({ message: "Sale deleted and stock restored." }); await Promise.all([load(), loadProducts()]); }
+    catch (err) { setToast({ type: "error", message: err.message }); }
+  }
+
+  const totalUnits = items.reduce((sum, item) => sum + Number(item.quantity), 0);
+  return <div className="page-content">
+    <div className="page-heading"><div><span className="eyebrow">SALES MANAGEMENT</span><h1>Sales</h1><p>Every sale is checked against available stock before it is recorded.</p></div><div className="heading-actions no-print"><button className="button button-secondary" onClick={printReport}><Printer size={16} /> Print history</button><button className="button button-primary" onClick={openCreate} disabled={!products.length}><Plus size={17} /> Record sale</button></div></div>
+    <div className="inventory-strip"><div><span className="strip-label">VISIBLE TRANSACTIONS</span><strong>{number(items.length)}</strong></div><i /><div><span className="strip-label">VISIBLE UNITS SOLD</span><strong>{number(totalUnits)}</strong></div><i /><div><span className="strip-label">INVENTORY CHECK</span><strong className="strip-live">Automatic <small>on save</small></strong></div></div>
+    <section className="panel table-panel print-area">
+      <div className="table-toolbar sales-toolbar no-print">
+        <div className="search-box"><Search size={17} /><input placeholder="Search product or company…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        <div className="toolbar-actions">
+          <select aria-label="Filter by product" value={productFilter} onChange={(e) => setProductFilter(e.target.value)}><option value="">All products</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <label className="date-filter"><CalendarDays size={14} /><input type="date" aria-label="Start date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></label>
+          <label className="date-filter"><span>to</span><input type="date" aria-label="End date" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></label>
+          <button className="icon-button" onClick={() => { load(); loadProducts(); }} aria-label="Refresh sales"><RefreshCw size={16} /></button>
+        </div>
+      </div>
+      <div className="print-heading"><h2>Sales history</h2><p>Printed {new Date().toLocaleString("en-IN")}</p></div>
+      {error && <div className="inline-error">{error} <button onClick={load}>Retry</button></div>}
+      {loading ? <div className="loading-row"><span className="spinner" /> Loading sales…</div> : items.length === 0 ? <EmptyState title="No sales found" message="Record a sale to see it in your sales history. Stock will update automatically." /> :
+        <div className="table-scroll"><table><thead><tr><th>PRODUCT</th><th>COMPANY</th><th>QUANTITY</th><th>OUTGOING DATE</th><th className="no-print">ACTIONS</th></tr></thead>
+          <tbody>{items.map((item) => <tr key={item.id}>
+            <td><div className="product-cell"><span className="product-glyph sale-glyph"><ShoppingBag size={16} /></span><div><strong>{item.product?.name || "Unknown product"}</strong><small>{item.id.slice(0, 8).toUpperCase()}</small></div></div></td>
+            <td>{item.product?.company_name || <span className="muted-cell">—</span>}</td>
+            <td><strong>{number(item.quantity)}</strong><span className="unit-label"> pcs</span></td>
+            <td>{date(item.sold_at)} <span className="time-label">{new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(item.sold_at))}</span></td>
+            <td className="no-print"><div className="row-actions"><button className="icon-button small-icon" onClick={() => openEdit(item)} title="Edit sale"><Edit3 size={15} /></button><button className="icon-button small-icon danger-icon" onClick={() => remove(item)} title="Delete sale and restore stock"><Trash2 size={15} /></button></div></td>
+          </tr>)}</tbody></table></div>}
+      <div className="table-footer"><span>Showing {items.length} transaction{items.length === 1 ? "" : "s"}</span><span>Each row represents one product sale</span></div>
+    </section>
+    {modal && <Modal title={editing ? "Edit sale" : "Record a sale"} description="The database checks stock and adjusts inventory atomically." onClose={() => setModal(false)}>
+      <form className="form-stack" onSubmit={save}>
+        <label>Product<select value={form.product_id} onChange={(e) => updateForm("product_id", e.target.value)} required><option value="">Select a product</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name} · {number(p.quantity)} available</option>)}</select></label>
+        {selectedProduct && <div className={`stock-preview ${selectedProduct.quantity < Number(form.quantity) ? "stock-preview-low" : ""}`}><span>Available now</span><strong>{number(selectedProduct.quantity)} <small>pieces</small></strong></div>}
+        <div className="form-grid"><label>Quantity sold<input type="number" min="1" step="1" value={form.quantity} onChange={(e) => updateForm("quantity", e.target.value)} required /></label><label>Sale date & time<input type="datetime-local" value={form.sold_at} onChange={(e) => updateForm("sold_at", e.target.value)} required /></label></div>
+        {selectedProduct && <p className="form-hint">After saving, available stock will be {Math.max(0, Number(selectedProduct.quantity) + (editing?.product_id === selectedProduct.id ? Number(editing.quantity) : 0) - Number(form.quantity))} pieces, subject to the database's final stock check.</p>}
+        <div className="modal-actions"><button type="button" className="button button-secondary" onClick={() => setModal(false)}>Cancel</button><button className="button button-primary" disabled={busy || !products.length}>{busy ? "Saving…" : editing ? "Save changes" : "Confirm sale"}</button></div>
+      </form>
+    </Modal>}
+    {toast && <Toast toast={toast} />}
+  </div>;
+}
