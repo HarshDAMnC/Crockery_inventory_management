@@ -35,7 +35,6 @@ export default function Overview() {
   const maxRevenue = Math.max(1, ...months.map((m) => Number(m.revenue || 0)));
   const selected = months.find((m) => m.month_start?.slice(0, 7) === selectedMonth);
   const stock = summary?.stock_by_type || {};
-  const sold = summary?.sales_by_type_this_month || {};
 
   return <div className="page-content">
     <div className="page-heading"><div><span className="eyebrow">STORE OVERVIEW</span><h1>Good morning.</h1><p>Stock mix, monthly sales and revenue across your store.</p></div><div className="heading-actions no-print"><button className="button button-secondary" onClick={load}><RefreshCw size={16} /> Refresh</button><button className="button button-primary" onClick={printReport}><Printer size={16} /> Print report</button></div></div>
@@ -43,7 +42,7 @@ export default function Overview() {
     <div className="metric-grid">
       <Metric icon={Package} label="Active products" value={summary ? number(summary.total_active_products) : "—"} note="Product lines in your catalogue" />
       <Metric icon={Boxes} label="Stock by quantity type" value={summary ? `${number(stock.pieces)} / ${number(stock.bundles)} / ${number(stock.boxes)}` : "—"} note="Pieces · bundles · boxes" />
-      <Metric icon={Wallet} label="Revenue this month" value={summary ? money(summary.revenue_this_month) : "—"} note={`${number(summary?.transactions_this_month)} sale transactions`} accent />
+      <Metric icon={Wallet} label="Revenue this month" value={summary ? money(summary.revenue_this_month) : "—"} note={`${number(summary?.transactions_this_month)} transactions this month`} accent />
       <Metric icon={TriangleAlert} label="Low stock items" value={summary ? number(summary.low_stock_count) : "—"} note={`At or below ${summary?.low_stock_threshold ?? 5} of that product’s unit`} warning={Number(summary?.low_stock_count) > 0} />
     </div>
     <section className="panel chart-panel print-area">
