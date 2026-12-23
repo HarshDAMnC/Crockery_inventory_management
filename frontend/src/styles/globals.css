@@ -334,3 +334,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-soft) 65%, transpa
   .bar-fill { background: #777 !important; print-color-adjust: exact; }
   .metric-grid { grid-template-columns: repeat(4, 1fr) !important; }
 }
+
+.login-divider { display: flex; align-items: center; gap: 12px; margin: 17px 0 2px; color: var(--muted); font-size: 9px; letter-spacing: 1px; }
+.login-divider::before, .login-divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+.google-button { margin-top: 0; }
