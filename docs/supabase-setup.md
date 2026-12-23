@@ -7,31 +7,17 @@
 3. Open Project Settings → API Keys (or the API settings page).
 4. Copy the Project URL and the Publishable key (the newer key format starts with sb_publishable_).
 
-Do not copy a Secret key (sb_secret_) or legacy service_role key into the frontend or this repository.
+Do not copy a Secret key (sb_secret_...) or legacy service_role key into the frontend or this repository.
 
-## 2. Create or upgrade the database schema
+## 2. Create the database schema
 
-### New Supabase project
+1. Open SQL Editor in the Supabase Dashboard.
+2. Create a new query for each SQL file in supabase/migrations, in filename order.
+3. Run 202612230001_initial_schema.sql, then 202612230002_atomic_product_update_and_months.sql, then 202612230003_remove_legacy_product_update.sql, then 202612230004_archived_sale_edit.sql.
+4. Verify all queries complete successfully.
+5. In Table Editor, confirm that products and sales exist. Exactly two application tables are created.
 
-Run every SQL file in supabase/migrations in filename order, 001 through 005, using Supabase SQL Editor.
-
-### Existing project that already ran migrations 001–004
-
-Run only:
-
-- supabase/migrations/202612230005_pricing_customer_quantity_types.sql
-
-Do not rerun migrations 001–004 on an existing database. Migration 005 is additive and preserves existing products and sales.
-
-After applying, verify that public.products contains price and quantity_type, and public.sales contains price, customer_name, quantity_type, and total_amount.
-
-Migration behavior:
-- Existing products and sales are retained.
-- Existing quantities are classified as pieces to match the original app's displayed unit.
-- Existing historical sale prices are set to ₹0.00 because the previous schema did not store price data. Do not interpret those rows as actual free sales; their historical selling price is unknown.
-- New product prices are the default per-unit price suggested for future sales.
-- Each sale stores the actual per-unit price at the time of sale. The generated total_amount is quantity × price.
-- Sales preserve a snapshot of the product quantity type. Changing a product's unit type after any sale is blocked so the stock ledger cannot mix units.
+The SQL uses narrowly scoped SECURITY DEFINER functions for mutations. This is intentional: ordinary table INSERT/UPDATE/DELETE privileges are revoked so a client cannot edit stock or sales without executing the atomic inventory routines. Every function checks auth.uid(), has a fixed search_path, and is executable only by authenticated users. The tables still have RLS enabled for reads.
 
 ## 3. Configure authentication
 
@@ -54,7 +40,7 @@ If email confirmation is enabled, users must confirm their invited account befor
 
 ## 4. Realtime
 
-The migrations add public.products and public.sales to the supabase_realtime publication (if it exists) and set replica identity to FULL. In Database → Publications, confirm supabase_realtime includes both tables. Realtime is used for change notifications; the UI then refetches canonical records from FastAPI.
+The migration adds public.products and public.sales to the supabase_realtime publication (if it exists) and sets replica identity to FULL. In Database → Publications, confirm supabase_realtime includes both tables. Realtime is used for change notifications; the UI then refetches canonical records from FastAPI.
 
 ## 5. Configure local environment files
 
