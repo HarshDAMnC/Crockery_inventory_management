@@ -8,6 +8,7 @@ import Toast from "../components/common/Toast";
 import { printReport } from "../utils/print";
 
 const nowLocal = () => dateTimeLocal(new Date());
+const UNIT_SINGULAR = { pieces: "piece", bundles: "bundle", boxes: "box" };
 const freshForm = () => ({ product_id: "", quantity: "1", price: "0.00", customer_name: "", sold_at: nowLocal() });
 
 export default function Sales() {
@@ -158,7 +159,7 @@ export default function Sales() {
         <label>Sold to (customer name)<input type="text" maxLength="180" value={form.customer_name} onChange={(e) => updateForm("customer_name", e.target.value)} placeholder="Customer / buyer name" /></label>
         <div className="form-grid">
           <label>Quantity sold ({selectedProduct?.quantity_type || "unit"})<input type="number" min="1" step="1" value={form.quantity} onChange={(e) => updateForm("quantity", e.target.value)} required /></label>
-          <label>Sale price per {selectedProduct?.quantity_type?.slice(0, -1) || "unit"} (₹)<input type="number" min="0" step="0.01" value={form.price} onChange={(e) => updateForm("price", e.target.value)} required /></label>
+          <label>Sale price per {UNIT_SINGULAR[selectedProduct?.quantity_type] || "unit"} (₹)<input type="number" min="0" step="0.01" value={form.price} onChange={(e) => updateForm("price", e.target.value)} required /></label>
         </div>
         <label>Sale date & time<input type="datetime-local" value={form.sold_at} onChange={(e) => updateForm("sold_at", e.target.value)} required /></label>
         <div className="stock-preview"><span>Line total</span><strong>{money(Number(form.quantity || 0) * Number(form.price || 0))}</strong></div>
