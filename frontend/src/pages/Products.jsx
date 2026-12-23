@@ -16,6 +16,7 @@ export default function Products() {
   const [search, setSearch] = useState("");
   const [lowOnly, setLowOnly] = useState(false);
   const [archived, setArchived] = useState(false);
+  const [sortBy, setSortBy] = useState("name");
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(freshForm());
@@ -38,6 +39,12 @@ export default function Products() {
     window.addEventListener("store-data-changed", handler);
     return () => window.removeEventListener("store-data-changed", handler);
   }, [load]);
+
+  const sortedItems = useMemo(() => [...items].sort((a, b) => {
+    const left = a[sortBy]; const right = b[sortBy];
+    if (sortBy === "quantity") return Number(left) - Number(right);
+    return String(left ?? "").localeCompare(String(right ?? ""));
+  }), [items, sortBy]);
 
   const openCreate = () => { setEditing(null); setForm(freshForm()); setModal(true); };
   const openEdit = (item) => { setEditing(item); setForm({ name: item.name, company_name: item.company_name || "", quantity: String(item.quantity), incoming_date: item.incoming_date }); setModal(true); };
@@ -82,12 +89,12 @@ export default function Products() {
     <div className="page-heading"><div><span className="eyebrow">INVENTORY MANAGEMENT</span><h1>Products</h1><p>Keep every shelf accounted for, from incoming stock to the last piece.</p></div><div className="heading-actions no-print"><button className="button button-secondary" onClick={printReport}><Printer size={16} /> Print list</button><button className="button button-primary" onClick={openCreate}><Plus size={17} /> Add product</button></div></div>
     <div className="inventory-strip"><div><span className="strip-label">PRODUCT LINES</span><strong>{number(items.length)}</strong></div><i /><div><span className="strip-label">VISIBLE UNITS</span><strong>{number(totalUnits)}</strong></div><i /><div><span className="strip-label">LOW STOCK THRESHOLD</span><strong>{lowThreshold} <small>units</small></strong></div></div>
     <section className="panel table-panel print-area">
-      <div className="table-toolbar no-print"><div className="search-box"><Search size={17} /><input placeholder="Search product or company…" value={search} onChange={(e) => setSearch(e.target.value)} /></div><div className="toolbar-actions"><button className={`filter-button ${lowOnly ? "filter-active" : ""}`} onClick={() => setLowOnly(!lowOnly)}><SlidersHorizontal size={15} /> Low stock</button><label className="archive-toggle"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived</label><button className="icon-button" onClick={load} aria-label="Refresh products"><RefreshCw size={16} /></button></div></div>
+      <div className="table-toolbar no-print"><div className="search-box"><Search size={17} /><input placeholder="Search product or company…" value={search} onChange={(e) => setSearch(e.target.value)} /></div><div className="toolbar-actions"><button className={`filter-button ${lowOnly ? "filter-active" : ""}`} onClick={() => setLowOnly(!lowOnly)}><SlidersHorizontal size={15} /> Low stock</button><select aria-label="Sort products" value={sortBy} onChange={(e) => setSortBy(e.target.value)}><option value="name">Sort: Name</option><option value="quantity">Sort: Quantity</option><option value="incoming_date">Sort: Incoming date</option></select><label className="archive-toggle"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived</label><button className="icon-button" onClick={load} aria-label="Refresh products"><RefreshCw size={16} /></button></div></div>
       <div className="print-heading"><h2>Product inventory</h2><p>Printed {new Date().toLocaleString("en-IN")}</p></div>
       {error && <div className="inline-error">{error} <button onClick={load}>Retry</button></div>}
       {loading ? <div className="loading-row"><span className="spinner" /> Loading inventory…</div> : items.length === 0 ? <EmptyState title="No products found" message={search ? "Try another name or company." : "Add your first product to start tracking stock."} /> :
         <div className="table-scroll"><table><thead><tr><th>PRODUCT</th><th>COMPANY</th><th>AVAILABLE QTY</th><th>INCOMING DATE</th><th>STATUS</th><th className="no-print">ACTIONS</th></tr></thead>
-          <tbody>{items.map((item) => <tr key={item.id}>
+          <tbody>{sortedItems.map((item) => <tr key={item.id}>
             <td><div className="product-cell"><span className="product-glyph"><PackagePlus size={17} /></span><div><strong>{item.name}</strong><small>{item.id.slice(0, 8).toUpperCase()}</small></div></div></td>
             <td>{item.company_name || <span className="muted-cell">—</span>}</td>
             <td><strong className={item.quantity <= lowThreshold ? "quantity-low" : "quantity-normal"}>{number(item.quantity)}</strong><span className="unit-label"> pcs</span></td>
