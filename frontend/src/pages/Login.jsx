@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, LockKeyhole, Store } from "lucide-react";
+import { ArrowRight, Chrome, LockKeyhole, Store } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 export default function Login() {
-  const { signIn } = useAuth();
+  const { signIn, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
-  async function submit(event) {
+  const googleEnabled = import.meta.env.VITE_ENABLE_GOOGLE_AUTH === "true";\n  async function googleLogin() {\n    setError(""); setBusy(true);\n    try { await signInWithGoogle(); } catch (err) { setError(err.message || "Google sign-in failed."); setBusy(false); }\n  }\n  async function submit(event) {
     event.preventDefault(); setError(""); setBusy(true);
     try { await signIn(email.trim(), password); navigate("/", { replace: true }); }
     catch (err) { setError(err.message || "Unable to sign in."); }
@@ -25,7 +25,9 @@ export default function Login() {
         <label>Email address<input type="email" autoComplete="username" placeholder="you@store.com" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         <label>Password<input type="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? "Signing in…" : <>Sign in <ArrowRight size={17} /></>}</button>
-      </form><p className="login-footnote">Access is invitation-only. Contact your store administrator if you need an account.</p>
+      </form>
+      {googleEnabled && <><div className="login-divider"><span>OR</span></div><button className="button button-secondary button-full google-button" type="button" onClick={googleLogin} disabled={busy}><Chrome size={16} /> Continue with Google</button></>}
+      <p className="login-footnote">Access is invitation-only. Contact your store administrator if you need an account.</p>
     </div><span className="login-version">CROCKERY DESK <span>·</span> A QUIETLY CAPABLE STORE TOOL</span></div>
   </div>;
 }
