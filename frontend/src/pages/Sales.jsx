@@ -18,6 +18,7 @@ export default function Sales() {
   const [productFilter, setProductFilter] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [sortOrder, setSortOrder] = useState("desc");
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(freshForm());
@@ -73,6 +74,7 @@ export default function Sales() {
   }
 
   const totalUnits = items.reduce((sum, item) => sum + Number(item.quantity), 0);
+  const sortedItems = useMemo(() => [...items].sort((a, b) => sortOrder === "asc" ? new Date(a.sold_at) - new Date(b.sold_at) : new Date(b.sold_at) - new Date(a.sold_at)), [items, sortOrder]);
   return <div className="page-content">
     <div className="page-heading"><div><span className="eyebrow">SALES MANAGEMENT</span><h1>Sales</h1><p>Every sale is checked against available stock before it is recorded.</p></div><div className="heading-actions no-print"><button className="button button-secondary" onClick={printReport}><Printer size={16} /> Print history</button><button className="button button-primary" onClick={openCreate} disabled={!products.length}><Plus size={17} /> Record sale</button></div></div>
     <div className="inventory-strip"><div><span className="strip-label">VISIBLE TRANSACTIONS</span><strong>{number(items.length)}</strong></div><i /><div><span className="strip-label">VISIBLE UNITS SOLD</span><strong>{number(totalUnits)}</strong></div><i /><div><span className="strip-label">INVENTORY CHECK</span><strong className="strip-live">Automatic <small>on save</small></strong></div></div>
@@ -80,7 +82,7 @@ export default function Sales() {
       <div className="table-toolbar sales-toolbar no-print">
         <div className="search-box"><Search size={17} /><input placeholder="Search product or company…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
         <div className="toolbar-actions">
-          <select aria-label="Filter by product" value={productFilter} onChange={(e) => setProductFilter(e.target.value)}><option value="">All products</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <select aria-label="Filter by product" value={productFilter} onChange={(e) => setProductFilter(e.target.value)}><option value="">All products</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select><select aria-label="Sort sales by date" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)}><option value="desc">Newest first</option><option value="asc">Oldest first</option></select>
           <label className="date-filter"><CalendarDays size={14} /><input type="date" aria-label="Start date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></label>
           <label className="date-filter"><span>to</span><input type="date" aria-label="End date" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></label>
           <button className="icon-button" onClick={() => { load(); loadProducts(); }} aria-label="Refresh sales"><RefreshCw size={16} /></button>
@@ -90,7 +92,7 @@ export default function Sales() {
       {error && <div className="inline-error">{error} <button onClick={load}>Retry</button></div>}
       {loading ? <div className="loading-row"><span className="spinner" /> Loading sales…</div> : items.length === 0 ? <EmptyState title="No sales found" message="Record a sale to see it in your sales history. Stock will update automatically." /> :
         <div className="table-scroll"><table><thead><tr><th>PRODUCT</th><th>COMPANY</th><th>QUANTITY</th><th>OUTGOING DATE</th><th className="no-print">ACTIONS</th></tr></thead>
-          <tbody>{items.map((item) => <tr key={item.id}>
+          <tbody>{sortedItems.map((item) => <tr key={item.id}>
             <td><div className="product-cell"><span className="product-glyph sale-glyph"><ShoppingBag size={16} /></span><div><strong>{item.product?.name || "Unknown product"}</strong><small>{item.id.slice(0, 8).toUpperCase()}</small></div></div></td>
             <td>{item.product?.company_name || <span className="muted-cell">—</span>}</td>
             <td><strong>{number(item.quantity)}</strong><span className="unit-label"> pcs</span></td>
