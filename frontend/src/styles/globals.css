@@ -338,3 +338,11 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-soft) 65%, transpa
 .login-divider { display: flex; align-items: center; gap: 12px; margin: 17px 0 2px; color: var(--muted); font-size: 9px; letter-spacing: 1px; }
 .login-divider::before, .login-divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
 .google-button { margin-top: 0; }
+
+.pagination { display: inline-flex; align-items: center; gap: 7px; }
+.pagination .button { min-height: 29px; padding: 0 9px; font-size: 10px; }
+.pagination > span { color: var(--muted); font-size: 10px; min-width: 48px; text-align: center; }
+@media (max-width: 520px) {
+  .pagination .button { min-height: 27px; padding: 0 7px; font-size: 9px; }
+  .table-footer { min-height: 55px; align-items: flex-start; flex-direction: column; justify-content: center; gap: 5px; }
+}
