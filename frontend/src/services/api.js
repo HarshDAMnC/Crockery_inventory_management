@@ -32,4 +32,14 @@ export const api = {
   summary: () => request("/api/dashboard/summary"),
   monthly: (month) => request(`/api/dashboard/monthly?${query({ month })}`),
 };
-export async function getAllProducts() { return (await api.products({ page: 1, page_size: 100 })).items; }
+export async function getAllProducts() {
+  const all = [];
+  let page = 1;
+  while (true) {
+    const result = await api.products({ page, page_size: 100 });
+    all.push(...(result.items || []));
+    if (!result.items?.length || result.items.length < 100 || all.length >= (result.total ?? Infinity)) break;
+    page += 1;
+  }
+  return all;
+}
