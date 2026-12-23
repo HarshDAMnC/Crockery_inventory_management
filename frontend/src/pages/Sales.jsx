@@ -15,6 +15,8 @@ export default function Sales() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [productFilter, setProductFilter] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -33,12 +35,13 @@ export default function Sales() {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const result = await api.sales({ search, product_id: productFilter || undefined, start_date: startDate || undefined, end_date: endDate || undefined, page: 1, page_size: 100 });
-      setItems(result.items || []);
+      const result = await api.sales({ search, product_id: productFilter || undefined, start_date: startDate || undefined, end_date: endDate || undefined, page, page_size: 30 });
+      setItems(result.items || []); setTotal(result.total ?? result.items?.length ?? 0);
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }
-  }, [search, productFilter, startDate, endDate]);
+  }, [search, productFilter, startDate, endDate, page]);
 
+  useEffect(() => { setPage(1); }, [search, productFilter, startDate, endDate]);
   useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
   useEffect(() => { loadProducts(); }, [loadProducts]);
   useEffect(() => {
@@ -77,7 +80,7 @@ export default function Sales() {
   const sortedItems = useMemo(() => [...items].sort((a, b) => sortOrder === "asc" ? new Date(a.sold_at) - new Date(b.sold_at) : new Date(b.sold_at) - new Date(a.sold_at)), [items, sortOrder]);
   return <div className="page-content">
     <div className="page-heading"><div><span className="eyebrow">SALES MANAGEMENT</span><h1>Sales</h1><p>Every sale is checked against available stock before it is recorded.</p></div><div className="heading-actions no-print"><button className="button button-secondary" onClick={printReport}><Printer size={16} /> Print history</button><button className="button button-primary" onClick={openCreate} disabled={!products.length}><Plus size={17} /> Record sale</button></div></div>
-    <div className="inventory-strip"><div><span className="strip-label">VISIBLE TRANSACTIONS</span><strong>{number(items.length)}</strong></div><i /><div><span className="strip-label">VISIBLE UNITS SOLD</span><strong>{number(totalUnits)}</strong></div><i /><div><span className="strip-label">INVENTORY CHECK</span><strong className="strip-live">Automatic <small>on save</small></strong></div></div>
+    <div className="inventory-strip"><div><span className="strip-label">VISIBLE TRANSACTIONS</span><strong>{number(total)}</strong></div><i /><div><span className="strip-label">VISIBLE UNITS SOLD</span><strong>{number(totalUnits)}</strong></div><i /><div><span className="strip-label">INVENTORY CHECK</span><strong className="strip-live">Automatic <small>on save</small></strong></div></div>
     <section className="panel table-panel print-area">
       <div className="table-toolbar sales-toolbar no-print">
         <div className="search-box"><Search size={17} /><input placeholder="Search product or company…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
@@ -99,7 +102,7 @@ export default function Sales() {
             <td>{date(item.sold_at)} <span className="time-label">{new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(item.sold_at))}</span></td>
             <td className="no-print"><div className="row-actions"><button className="icon-button small-icon" onClick={() => openEdit(item)} title="Edit sale"><Edit3 size={15} /></button><button className="icon-button small-icon danger-icon" onClick={() => remove(item)} title="Delete sale and restore stock"><Trash2 size={15} /></button></div></td>
           </tr>)}</tbody></table></div>}
-      <div className="table-footer"><span>Showing {items.length} transaction{items.length === 1 ? "" : "s"}</span><span>Each row represents one product sale</span></div>
+      <div className="table-footer"><span>Showing {items.length ? (page - 1) * 30 + 1 : 0}–{(page - 1) * 30 + items.length} of {number(total)} transactions</span><div className="pagination no-print"><button className="button button-secondary" disabled={page <= 1 || loading} onClick={() => setPage((v) => v - 1)}>Previous</button><span>Page {page}</span><button className="button button-secondary" disabled={page * 30 >= total || loading} onClick={() => setPage((v) => v + 1)}>Next</button></div></div>
     </section>
     {modal && <Modal title={editing ? "Edit sale" : "Record a sale"} description="The database checks stock and adjusts inventory atomically." onClose={() => setModal(false)}>
       <form className="form-stack" onSubmit={save}>
