@@ -8,7 +8,7 @@ from app.database.supabase import exact_count, rpc, supabase_request
 from app.schemas.models import SaleCreate, SaleUpdate
 
 router = APIRouter(prefix="/sales", tags=["sales"])
-SALE_SELECT = "id,product_id,quantity,sold_at,created_at,updated_at,product:products!sales_product_id_fkey(id,name,company_name)"
+SALE_SELECT = "id,product_id,quantity,sold_at,created_at,updated_at,product:products!sales_product_id_fkey(id,name,company_name,quantity,is_active)"
 
 def _local_boundary(value: date, *, end: bool = False) -> str:
     local_date = value + (timedelta(days=1) if end else timedelta())
