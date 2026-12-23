@@ -127,7 +127,7 @@ export default function Sales() {
     <div className="inventory-strip"><div><span className="strip-label">VISIBLE TRANSACTIONS</span><strong>{number(total)}</strong></div><i /><div><span className="strip-label">VISIBLE QUANTITY MIX</span><strong className="strip-live">{visibleUnits || "—"}</strong></div><i /><div><span className="strip-label">VISIBLE SALES VALUE</span><strong>{money(visibleRevenue)}</strong></div></div>
     <section className="panel table-panel print-area">
       <div className="table-toolbar sales-toolbar no-print">
-        <div className="search-box"><Search size={17} /><input placeholder="Search product, company or customer…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        <div className="search-box"><Search size={17} /><input placeholder="Search product or company…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
         <div className="toolbar-actions">
           <select aria-label="Filter by product" value={productFilter} onChange={(e) => setProductFilter(e.target.value)}><option value="">All products</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select><select aria-label="Sort sales by date" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)}><option value="desc">Newest first</option><option value="asc">Oldest first</option></select>
           <label className="date-filter"><CalendarDays size={14} /><input type="date" aria-label="Start date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></label>
