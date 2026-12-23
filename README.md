@@ -13,7 +13,7 @@ A private, multi-device inventory and sales manager built with React + Vite, Fas
 ## Quick start
 
 1. Create a Supabase project.
-2. Run all SQL files in supabase/migrations/ in filename order (001, then 002, then 003) using Supabase SQL Editor.
+2. Run all SQL files in supabase/migrations/ in filename order (001, 002, 003, then 004) using Supabase SQL Editor.
 3. Follow docs/supabase-setup.md to enable email sign-in, disable public sign-ups, invite store users, and check Realtime.
 4. Copy frontend/.env.example to frontend/.env.local and backend/.env.example to backend/.env. Fill in the Supabase Project URL and Publishable Key.
 5. Backend: create a Python virtual environment, install backend/requirements.txt, then run uvicorn main:app --reload from backend/.
