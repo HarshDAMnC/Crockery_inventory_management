@@ -16,11 +16,13 @@ export const dateTimeLocal = (value = new Date()) => {
     hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).formatToParts(new Date(value));
   const part = (type) => parts.find((item) => item.type === type)?.value || "";
-  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+  return part("year") + "-" + part("month") + "-" + part("day") + "T" + part("hour") + ":" + part("minute");
 };
 
 export const isoFromLocal = (value) => {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(value || "");
+  // HTML datetime-local values follow YYYY-MM-DDTHH:mm.
+  // Keep the single-backslash digit classes: an over-escaped form rejects dates.
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value || "");
   if (!match) throw new Error("Enter a valid sale date and time.");
 
   const [, yearText, monthText, dayText, hourText, minuteText] = match;
@@ -44,7 +46,7 @@ export const isoFromLocal = (value) => {
     throw new Error("Enter a valid sale date and time.");
   }
 
-  return new Date(`${value}:00+05:30`).toISOString();
+  return new Date(value + ":00+05:30").toISOString();
 };
 
-export const monthLabel = (value) => new Intl.DateTimeFormat("en-IN", { month: "short", year: "2-digit" }).format(new Date(`${value}T12:00:00`));
+export const monthLabel = (value) => new Intl.DateTimeFormat("en-IN", { month: "short", year: "2-digit" }).format(new Date(value + "T12:00:00"));
