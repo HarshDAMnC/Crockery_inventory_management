@@ -48,7 +48,6 @@ async def list_sales(
         params["sold_at"] = "lt." + _local_boundary(end_date, end=True)
     if search and search.strip():
         term = search.strip().replace("*", "").replace(",", " ")
-        params["or"] = f"(customer_name.ilike.*{term}*)"
         params["product.or"] = f"(name.ilike.*{term}*,company_name.ilike.*{term}*)"
     rows, headers = await supabase_request(
         "GET",
