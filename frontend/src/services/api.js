@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabase";
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? "http://localhost:8000" : "")).replace(/\/$/, "");
 async function request(path, options = {}) {
+  if (!API_BASE) throw new Error("FastAPI endpoint is not configured. Set VITE_API_BASE_URL in the frontend environment.");
   if (!supabase) throw new Error("Supabase is not configured. Add the frontend environment variables.");
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error("Your session has expired. Please sign in again.");
