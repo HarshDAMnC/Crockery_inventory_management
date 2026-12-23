@@ -154,7 +154,7 @@ export default function Products() {
           <label>Default selling price per {form.quantity_type.slice(0, -1)} (₹)<input type="number" min="0" step="0.01" value={form.price} onChange={(e) => updateForm("price", e.target.value)} required /></label>
           <label>Incoming date<input type="date" value={form.incoming_date} onChange={(e) => updateForm("incoming_date", e.target.value)} required /></label>
         </div>
-        {editing && <p className="form-hint">This is the default price for future sales. Each saved sale keeps its own price. A product’s quantity type cannot be changed once it has sales history.</p>}
+        <p className="form-hint">Stock and price use the selected unit. Pieces, bundles and boxes are tracked separately; the app does not automatically convert between them. {editing ? "A product’s quantity type cannot be changed once it has sales history." : "Each saved sale keeps its own price even if this default changes later."}</p>
         <div className="modal-actions"><button type="button" className="button button-secondary" onClick={() => setModal(false)}>Cancel</button><button className="button button-primary" disabled={busy}>{busy ? "Saving…" : editing ? "Save changes" : "Add product"}</button></div>
       </form>
     </Modal>}
