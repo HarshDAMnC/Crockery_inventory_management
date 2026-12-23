@@ -43,7 +43,7 @@ From frontend/:
    - VITE_SUPABASE_URL
    - VITE_SUPABASE_PUBLISHABLE_KEY
    - VITE_API_BASE_URL (the backend deployment URL, without a trailing slash)
-   - VITE_LOW_STOCK_THRESHOLD (normally the same value as the backend)
+   - VITE_LOW_STOCK_THRESHOLD (normally the same value as the backend)\n   - VITE_ENABLE_GOOGLE_AUTH (optional; set to true only after configuring Google in Supabase)
 5. Deploy.
 
 ## Final cross-configuration
