@@ -12,8 +12,36 @@ export const dateTimeLocal = (value = new Date()) => {
   const part = (type) => parts.find((item) => item.type === type)?.value || "";
   return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
 };
+
 export const isoFromLocal = (value) => {
-  if (!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(value)) throw new Error("Enter a valid sale date and time.");
+  // HTML datetime-local inputs expose values as YYYY-MM-DDTHH:mm even when
+  // the browser displays the date in a locale-specific format.
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value || "");
+  if (!match) throw new Error("Enter a valid sale date and time.");
+
+  const [, yearText, monthText, dayText, hourText, minuteText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const daysInMonth = [
+    31,
+    year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28,
+    31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
+  ];
+
+  if (
+    month < 1 || month > 12 ||
+    day < 1 || day > daysInMonth[month - 1] ||
+    hour < 0 || hour > 23 ||
+    minute < 0 || minute > 59
+  ) {
+    throw new Error("Enter a valid sale date and time.");
+  }
+
+  // Interpret the selected wall time in the store timezone, not the device timezone.
   return new Date(`${value}:00+05:30`).toISOString();
 };
+
 export const monthLabel = (value) => new Intl.DateTimeFormat("en-IN", { month: "short", year: "2-digit" }).format(new Date(`${value}T12:00:00`));
