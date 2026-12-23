@@ -30,6 +30,14 @@ The SQL uses narrowly scoped SECURITY DEFINER functions for mutations. This is i
 
 If email confirmation is enabled, users must confirm their invited account before signing in. Configure SMTP if you need reliable production invitation and password-reset emails.
 
+### Optional Google sign-in
+
+1. In Supabase Authentication → Sign In / Providers, enable Google.
+2. Create a Web OAuth client in Google Cloud Console.
+3. Add the Supabase callback URL shown in the Google provider settings (normally https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback) to the Google OAuth client's Authorized redirect URIs.
+4. Paste the Google Client ID and Client Secret into the Supabase Google provider settings. Never place the Google Client Secret in the frontend or this repository.
+5. Set VITE_ENABLE_GOOGLE_AUTH=true in frontend/.env.local and in the frontend Vercel project's environment variables. Rebuild/redeploy the frontend.
+
 ## 4. Realtime
 
 The migration adds public.products and public.sales to the supabase_realtime publication (if it exists) and sets replica identity to FULL. In Database → Publications, confirm supabase_realtime includes both tables. Realtime is used for change notifications; the UI then refetches canonical records from FastAPI.
