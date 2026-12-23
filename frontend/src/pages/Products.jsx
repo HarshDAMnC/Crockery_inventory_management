@@ -14,6 +14,8 @@ export default function Products() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [lowOnly, setLowOnly] = useState(false);
   const [archived, setArchived] = useState(false);
   const [sortBy, setSortBy] = useState("name");
@@ -28,11 +30,12 @@ export default function Products() {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const result = await api.products({ search, include_archived: archived, low_stock_only: lowOnly, page: 1, page_size: 100 });
-      setItems(result.items || []);
+      const result = await api.products({ search, include_archived: archived, low_stock_only: lowOnly, page, page_size: 30 });
+      setItems(result.items || []); setTotal(result.total ?? result.items?.length ?? 0);
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }
-  }, [search, archived, lowOnly]);
+  }, [search, archived, lowOnly, page]);
+  useEffect(() => { setPage(1); }, [search, archived, lowOnly]);
   useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
   useEffect(() => {
     const handler = () => load();
@@ -87,7 +90,7 @@ export default function Products() {
 
   return <div className="page-content">
     <div className="page-heading"><div><span className="eyebrow">INVENTORY MANAGEMENT</span><h1>Products</h1><p>Keep every shelf accounted for, from incoming stock to the last piece.</p></div><div className="heading-actions no-print"><button className="button button-secondary" onClick={printReport}><Printer size={16} /> Print list</button><button className="button button-primary" onClick={openCreate}><Plus size={17} /> Add product</button></div></div>
-    <div className="inventory-strip"><div><span className="strip-label">PRODUCT LINES</span><strong>{number(items.length)}</strong></div><i /><div><span className="strip-label">VISIBLE UNITS</span><strong>{number(totalUnits)}</strong></div><i /><div><span className="strip-label">LOW STOCK THRESHOLD</span><strong>{lowThreshold} <small>units</small></strong></div></div>
+    <div className="inventory-strip"><div><span className="strip-label">PRODUCT LINES</span><strong>{number(total)}</strong></div><i /><div><span className="strip-label">VISIBLE UNITS</span><strong>{number(totalUnits)}</strong></div><i /><div><span className="strip-label">LOW STOCK THRESHOLD</span><strong>{lowThreshold} <small>units</small></strong></div></div>
     <section className="panel table-panel print-area">
       <div className="table-toolbar no-print"><div className="search-box"><Search size={17} /><input placeholder="Search product or company…" value={search} onChange={(e) => setSearch(e.target.value)} /></div><div className="toolbar-actions"><button className={`filter-button ${lowOnly ? "filter-active" : ""}`} onClick={() => setLowOnly(!lowOnly)}><SlidersHorizontal size={15} /> Low stock</button><select aria-label="Sort products" value={sortBy} onChange={(e) => setSortBy(e.target.value)}><option value="name">Sort: Name</option><option value="quantity">Sort: Quantity</option><option value="incoming_date">Sort: Incoming date</option></select><label className="archive-toggle"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived</label><button className="icon-button" onClick={load} aria-label="Refresh products"><RefreshCw size={16} /></button></div></div>
       <div className="print-heading"><h2>Product inventory</h2><p>Printed {new Date().toLocaleString("en-IN")}</p></div>
@@ -106,7 +109,7 @@ export default function Products() {
               <button className="icon-button small-icon danger-icon" onClick={() => remove(item)} title="Delete or archive"><Trash2 size={15} /></button>
             </div></td>
           </tr>)}</tbody></table></div>}
-      <div className="table-footer"><span>Showing {items.length} product{items.length === 1 ? "" : "s"}</span><span>Quantities update across signed-in devices</span></div>
+      <div className="table-footer"><span>Showing {items.length ? (page - 1) * 30 + 1 : 0}–{(page - 1) * 30 + items.length} of {number(total)} products</span><div className="pagination no-print"><button className="button button-secondary" disabled={page <= 1 || loading} onClick={() => setPage((v) => v - 1)}>Previous</button><span>Page {page}</span><button className="button button-secondary" disabled={page * 30 >= total || loading} onClick={() => setPage((v) => v + 1)}>Next</button></div></div>
     </section>
     {modal && <Modal title={editing ? "Edit product" : "Add a product"} description={editing ? "Update product information and the current available quantity." : "Add a new line to your store inventory."} onClose={() => setModal(false)}>
       <form className="form-stack" onSubmit={save}>
