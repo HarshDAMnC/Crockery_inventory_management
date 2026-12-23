@@ -13,7 +13,7 @@ Do not copy a Secret key (sb_secret_...) or legacy service_role key into the fro
 
 1. Open SQL Editor in the Supabase Dashboard.
 2. Create a new query for each SQL file in supabase/migrations, in filename order.
-3. Run 202612230001_initial_schema.sql, then 202612230002_atomic_product_update_and_months.sql, then 202612230003_remove_legacy_product_update.sql.
+3. Run 202612230001_initial_schema.sql, then 202612230002_atomic_product_update_and_months.sql, then 202612230003_remove_legacy_product_update.sql, then 202612230004_archived_sale_edit.sql.
 4. Verify all queries complete successfully.
 5. In Table Editor, confirm that products and sales exist. Exactly two application tables are created.
 
