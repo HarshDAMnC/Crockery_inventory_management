@@ -22,6 +22,14 @@ export function AuthProvider({ children }) {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
     },
+    async signInWithGoogle() {
+      if (!supabase) throw new Error("Supabase is not configured.");
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: window.location.origin },
+      });
+      if (error) throw error;
+    },
     async signOut() { if (!supabase) return; const { error } = await supabase.auth.signOut(); if (error) throw error; },
   }), [session, loading]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
