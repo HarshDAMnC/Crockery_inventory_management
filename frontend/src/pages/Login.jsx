@@ -7,7 +7,18 @@ export default function Login() {
   const navigate = useNavigate();
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
-  const googleEnabled = import.meta.env.VITE_ENABLE_GOOGLE_AUTH === "true";\n  async function googleLogin() {\n    setError(""); setBusy(true);\n    try { await signInWithGoogle(); } catch (err) { setError(err.message || "Google sign-in failed."); setBusy(false); }\n  }\n  async function submit(event) {
+  const googleEnabled = import.meta.env.VITE_ENABLE_GOOGLE_AUTH === "true";
+  async function googleLogin() {
+    setError("");
+    setBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setError(err.message || "Google sign-in failed.");
+      setBusy(false);
+    }
+  }
+  async function submit(event) {
     event.preventDefault(); setError(""); setBusy(true);
     try { await signIn(email.trim(), password); navigate("/", { replace: true }); }
     catch (err) { setError(err.message || "Unable to sign in."); }
