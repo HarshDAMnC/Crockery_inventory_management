@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Boxes, CalendarDays, Package, Printer, RefreshCw, TriangleAlert, Wallet } from "lucide-react";
+import { ArrowDownRight, Boxes, CalendarDays, Package, Printer, RefreshCw, TriangleAlert, Wallet } from "lucide-react";
 import { api } from "../services/api";
 import EmptyState from "../components/common/EmptyState";
 import Toast from "../components/common/Toast";
@@ -36,8 +36,6 @@ export default function Overview() {
   const selected = months.find((m) => m.month_start?.slice(0, 7) === selectedMonth);
   const stock = summary?.stock_by_type || {};
   const sold = summary?.sales_by_type_this_month || {};
-  const stockNote = [` ${number(stock.pieces)} pieces`, `${number(stock.bundles)} bundles`, `${number(stock.boxes)} boxes`].join(" · ");
-  const soldNote = [`${number(sold.pieces)} pieces`, `${number(sold.bundles)} bundles`, `${number(sold.boxes)} boxes`].join(" · ");
 
   return <div className="page-content">
     <div className="page-heading"><div><span className="eyebrow">STORE OVERVIEW</span><h1>Good morning.</h1><p>Stock mix, monthly sales and revenue across your store.</p></div><div className="heading-actions no-print"><button className="button button-secondary" onClick={load}><RefreshCw size={16} /> Refresh</button><button className="button button-primary" onClick={printReport}><Printer size={16} /> Print report</button></div></div>
