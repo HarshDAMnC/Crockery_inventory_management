@@ -9,6 +9,7 @@ import { printReport } from "../utils/print";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const QUANTITY_TYPES = ["pieces", "bundles", "boxes"];
+const UNIT_SINGULAR = { pieces: "piece", bundles: "bundle", boxes: "box" };
 const freshForm = () => ({ name: "", company_name: "", quantity: "0", quantity_type: "pieces", price: "0.00", incoming_date: today() });
 
 export default function Products() {
@@ -151,7 +152,7 @@ export default function Products() {
           <label>Quantity type<select value={form.quantity_type} onChange={(e) => updateForm("quantity_type", e.target.value)}>{QUANTITY_TYPES.map((type) => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}</select></label>
         </div>
         <div className="form-grid">
-          <label>Default selling price per {form.quantity_type.slice(0, -1)} (₹)<input type="number" min="0" step="0.01" value={form.price} onChange={(e) => updateForm("price", e.target.value)} required /></label>
+          <label>Default selling price per {UNIT_SINGULAR[form.quantity_type]} (₹)<input type="number" min="0" step="0.01" value={form.price} onChange={(e) => updateForm("price", e.target.value)} required /></label>
           <label>Incoming date<input type="date" value={form.incoming_date} onChange={(e) => updateForm("incoming_date", e.target.value)} required /></label>
         </div>
         <p className="form-hint">Stock and price use the selected unit. Pieces, bundles and boxes are tracked separately; the app does not automatically convert between them. {editing ? "A product’s quantity type cannot be changed once it has sales history." : "Each saved sale keeps its own price even if this default changes later."}</p>
