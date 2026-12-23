@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Edit3, PackagePlus, Plus, Printer, RefreshCw, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { api } from "../services/api";
-import { date, number } from "../utils/format";
+import { date, money, number } from "../utils/format";
 import Modal from "../components/common/Modal";
 import EmptyState from "../components/common/EmptyState";
 import Toast from "../components/common/Toast";
 import { printReport } from "../utils/print";
 
 const today = () => new Date().toISOString().slice(0, 10);
-const freshForm = () => ({ name: "", company_name: "", quantity: "0", incoming_date: today() });
+const QUANTITY_TYPES = ["pieces", "bundles", "boxes"];
+const freshForm = () => ({ name: "", company_name: "", quantity: "0", quantity_type: "pieces", price: "0.00", incoming_date: today() });
 
 export default function Products() {
   const [items, setItems] = useState([]);
@@ -45,24 +46,52 @@ export default function Products() {
 
   const sortedItems = useMemo(() => [...items].sort((a, b) => {
     const left = a[sortBy]; const right = b[sortBy];
-    if (sortBy === "quantity") return Number(left) - Number(right);
+    if (sortBy === "quantity" || sortBy === "price") return Number(left) - Number(right);
     return String(left ?? "").localeCompare(String(right ?? ""));
   }), [items, sortBy]);
 
+  const stockByType = useMemo(() => QUANTITY_TYPES
+    .map((type) => {
+      const quantity = items.filter((item) => item.is_active && item.quantity_type === type)
+        .reduce((sum, item) => sum + Number(item.quantity), 0);
+      return quantity ? `${number(quantity)} ${type}` : null;
+    }).filter(Boolean).join(" · "), [items]);
+
   const openCreate = () => { setEditing(null); setForm(freshForm()); setModal(true); };
-  const openEdit = (item) => { setEditing(item); setForm({ name: item.name, company_name: item.company_name || "", quantity: String(item.quantity), incoming_date: item.incoming_date }); setModal(true); };
+  const openEdit = (item) => {
+    setEditing(item);
+    setForm({
+      name: item.name,
+      company_name: item.company_name || "",
+      quantity: String(item.quantity),
+      quantity_type: item.quantity_type || "pieces",
+      price: String(item.price ?? "0.00"),
+      incoming_date: item.incoming_date,
+    });
+    setModal(true);
+  };
   const updateForm = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
   async function save(event) {
     event.preventDefault(); setBusy(true);
     try {
       const quantity = Number(form.quantity);
+      const price = Number(form.price);
       if (!Number.isInteger(quantity) || quantity < 0) throw new Error("Enter a valid non-negative whole number for quantity.");
-      const payload = { name: form.name.trim(), company_name: form.company_name.trim(), quantity, incoming_date: form.incoming_date };
+      if (!Number.isFinite(price) || price < 0) throw new Error("Enter a valid non-negative product price.");
+      if (!QUANTITY_TYPES.includes(form.quantity_type)) throw new Error("Choose pieces, bundles, or boxes.");
+      const payload = {
+        name: form.name.trim(),
+        company_name: form.company_name.trim(),
+        quantity,
+        quantity_type: form.quantity_type,
+        price: price.toFixed(2),
+        incoming_date: form.incoming_date,
+      };
       if (!payload.name) throw new Error("Enter a product name.");
       if (editing) {
         await api.updateProduct(editing.id, payload);
-        setToast({ message: "Product details and available stock updated." });
+        setToast({ message: "Product details, default price and stock updated." });
       } else {
         await api.createProduct(payload);
         setToast({ message: "Product added to inventory." });
@@ -73,8 +102,11 @@ export default function Products() {
   }
 
   async function adjust(item, delta) {
-    try { await api.adjustStock(item.id, delta); setToast({ message: `Stock updated for ${item.name}.` }); await load(); }
-    catch (err) { setToast({ type: "error", message: err.message }); }
+    try {
+      await api.adjustStock(item.id, delta);
+      setToast({ message: `Stock updated for ${item.name}.` });
+      await load();
+    } catch (err) { setToast({ type: "error", message: err.message }); }
   }
 
   async function remove(item) {
@@ -86,37 +118,43 @@ export default function Products() {
     } catch (err) { setToast({ type: "error", message: err.message }); }
   }
 
-  const totalUnits = useMemo(() => items.filter((i) => i.is_active).reduce((sum, item) => sum + Number(item.quantity), 0), [items]);
-
   return <div className="page-content">
-    <div className="page-heading"><div><span className="eyebrow">INVENTORY MANAGEMENT</span><h1>Products</h1><p>Keep every shelf accounted for, from incoming stock to the last piece.</p></div><div className="heading-actions no-print"><button className="button button-secondary" onClick={printReport}><Printer size={16} /> Print list</button><button className="button button-primary" onClick={openCreate}><Plus size={17} /> Add product</button></div></div>
-    <div className="inventory-strip"><div><span className="strip-label">PRODUCT LINES</span><strong>{number(total)}</strong></div><i /><div><span className="strip-label">VISIBLE UNITS</span><strong>{number(totalUnits)}</strong></div><i /><div><span className="strip-label">LOW STOCK THRESHOLD</span><strong>{lowThreshold} <small>units</small></strong></div></div>
+    <div className="page-heading"><div><span className="eyebrow">INVENTORY MANAGEMENT</span><h1>Products</h1><p>Track stock by its selling unit and maintain a default price for new sales.</p></div><div className="heading-actions no-print"><button className="button button-secondary" onClick={printReport}><Printer size={16} /> Print list</button><button className="button button-primary" onClick={openCreate}><Plus size={17} /> Add product</button></div></div>
+    <div className="inventory-strip"><div><span className="strip-label">PRODUCT LINES</span><strong>{number(total)}</strong></div><i /><div><span className="strip-label">VISIBLE STOCK MIX</span><strong className="strip-live">{stockByType || "—"}</strong></div><i /><div><span className="strip-label">LOW STOCK THRESHOLD</span><strong>{lowThreshold} <small>units per product</small></strong></div></div>
     <section className="panel table-panel print-area">
-      <div className="table-toolbar no-print"><div className="search-box"><Search size={17} /><input placeholder="Search product or company…" value={search} onChange={(e) => setSearch(e.target.value)} /></div><div className="toolbar-actions"><button className={`filter-button ${lowOnly ? "filter-active" : ""}`} onClick={() => setLowOnly(!lowOnly)}><SlidersHorizontal size={15} /> Low stock</button><select aria-label="Sort products" value={sortBy} onChange={(e) => setSortBy(e.target.value)}><option value="name">Sort: Name</option><option value="quantity">Sort: Quantity</option><option value="incoming_date">Sort: Incoming date</option></select><label className="archive-toggle"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived</label><button className="icon-button" onClick={load} aria-label="Refresh products"><RefreshCw size={16} /></button></div></div>
+      <div className="table-toolbar no-print"><div className="search-box"><Search size={17} /><input placeholder="Search product or company…" value={search} onChange={(e) => setSearch(e.target.value)} /></div><div className="toolbar-actions"><button className={`filter-button ${lowOnly ? "filter-active" : ""}`} onClick={() => setLowOnly(!lowOnly)}><SlidersHorizontal size={15} /> Low stock</button><select aria-label="Sort products" value={sortBy} onChange={(e) => setSortBy(e.target.value)}><option value="name">Sort: Name</option><option value="quantity">Sort: Quantity</option><option value="price">Sort: Price</option><option value="incoming_date">Sort: Incoming date</option></select><label className="archive-toggle"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived</label><button className="icon-button" onClick={load} aria-label="Refresh products"><RefreshCw size={16} /></button></div></div>
       <div className="print-heading"><h2>Product inventory</h2><p>Printed {new Date().toLocaleString("en-IN")}</p></div>
       {error && <div className="inline-error">{error} <button onClick={load}>Retry</button></div>}
       {loading ? <div className="loading-row"><span className="spinner" /> Loading inventory…</div> : items.length === 0 ? <EmptyState title="No products found" message={search ? "Try another name or company." : "Add your first product to start tracking stock."} /> :
-        <div className="table-scroll"><table><thead><tr><th>PRODUCT</th><th>COMPANY</th><th>AVAILABLE QTY</th><th>INCOMING DATE</th><th>STATUS</th><th className="no-print">ACTIONS</th></tr></thead>
+        <div className="table-scroll"><table><thead><tr><th>PRODUCT</th><th>COMPANY</th><th>AVAILABLE QTY</th><th>DEFAULT PRICE / UNIT</th><th>INCOMING DATE</th><th>STATUS</th><th className="no-print">ACTIONS</th></tr></thead>
           <tbody>{sortedItems.map((item) => <tr key={item.id}>
             <td><div className="product-cell"><span className="product-glyph"><PackagePlus size={17} /></span><div><strong>{item.name}</strong><small>{item.id.slice(0, 8).toUpperCase()}</small></div></div></td>
             <td>{item.company_name || <span className="muted-cell">—</span>}</td>
-            <td><strong className={item.quantity <= lowThreshold ? "quantity-low" : "quantity-normal"}>{number(item.quantity)}</strong><span className="unit-label"> pcs</span></td>
+            <td><strong className={item.quantity <= lowThreshold ? "quantity-low" : "quantity-normal"}>{number(item.quantity)}</strong><span className="unit-label"> {item.quantity_type || "pieces"}</span></td>
+            <td>{money(item.price)}</td>
             <td>{date(item.incoming_date)}</td>
             <td>{item.is_active ? item.quantity <= lowThreshold ? <span className="status-pill status-low">Low stock</span> : <span className="status-pill status-good">In stock</span> : <span className="status-pill status-muted">Archived</span>}</td>
             <td className="no-print"><div className="row-actions">
-              {item.is_active && <><button className="mini-action" onClick={() => adjust(item, 1)} title="Add one unit"><ArrowUp size={14} /> 1</button><button className="mini-action" onClick={() => adjust(item, -1)} title="Remove one unit" disabled={item.quantity <= 0}><ArrowDown size={14} /> 1</button><button className="icon-button small-icon" onClick={() => openEdit(item)} title="Edit"><Edit3 size={15} /></button></>}
+              {item.is_active && <><button className="mini-action" onClick={() => adjust(item, 1)} title={`Add one ${item.quantity_type}`}><ArrowUp size={14} /> 1</button><button className="mini-action" onClick={() => adjust(item, -1)} title={`Remove one ${item.quantity_type}`} disabled={item.quantity <= 0}><ArrowDown size={14} /> 1</button><button className="icon-button small-icon" onClick={() => openEdit(item)} title="Edit"><Edit3 size={15} /></button></>}
               {item.is_active ? null : <span className="muted-cell">Archived</span>}
               <button className="icon-button small-icon danger-icon" onClick={() => remove(item)} title="Delete or archive"><Trash2 size={15} /></button>
             </div></td>
           </tr>)}</tbody></table></div>}
       <div className="table-footer"><span>Showing {items.length ? (page - 1) * 30 + 1 : 0}–{(page - 1) * 30 + items.length} of {number(total)} products</span><div className="pagination no-print"><button className="button button-secondary" disabled={page <= 1 || loading} onClick={() => setPage((v) => v - 1)}>Previous</button><span>Page {page}</span><button className="button button-secondary" disabled={page * 30 >= total || loading} onClick={() => setPage((v) => v + 1)}>Next</button></div></div>
     </section>
-    {modal && <Modal title={editing ? "Edit product" : "Add a product"} description={editing ? "Update product information and the current available quantity." : "Add a new line to your store inventory."} onClose={() => setModal(false)}>
+    {modal && <Modal title={editing ? "Edit product" : "Add a product"} description={editing ? "Update catalogue details, default price and current stock." : "Add a new line to your store inventory."} onClose={() => setModal(false)}>
       <form className="form-stack" onSubmit={save}>
         <label>Product name<input value={form.name} onChange={(e) => updateForm("name", e.target.value)} placeholder="e.g. Dinner plate, 10 inch" required maxLength={180} autoFocus /></label>
         <label>Company / brand<input value={form.company_name} onChange={(e) => updateForm("company_name", e.target.value)} placeholder="e.g. La Opala" maxLength={180} /></label>
-        <div className="form-grid"><label>Available quantity<input type="number" min="0" step="1" value={form.quantity} onChange={(e) => updateForm("quantity", e.target.value)} required /></label><label>Incoming date<input type="date" value={form.incoming_date} onChange={(e) => updateForm("incoming_date", e.target.value)} required /></label></div>
-        {editing && <p className="form-hint">Quantity is updated atomically as a stock adjustment. This does not modify historical sales.</p>}
+        <div className="form-grid">
+          <label>Available quantity<input type="number" min="0" step="1" value={form.quantity} onChange={(e) => updateForm("quantity", e.target.value)} required /></label>
+          <label>Quantity type<select value={form.quantity_type} onChange={(e) => updateForm("quantity_type", e.target.value)}>{QUANTITY_TYPES.map((type) => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}</select></label>
+        </div>
+        <div className="form-grid">
+          <label>Default selling price per {form.quantity_type.slice(0, -1)} (₹)<input type="number" min="0" step="0.01" value={form.price} onChange={(e) => updateForm("price", e.target.value)} required /></label>
+          <label>Incoming date<input type="date" value={form.incoming_date} onChange={(e) => updateForm("incoming_date", e.target.value)} required /></label>
+        </div>
+        {editing && <p className="form-hint">This is the default price for future sales. Each saved sale keeps its own price. A product’s quantity type cannot be changed once it has sales history.</p>}
         <div className="modal-actions"><button type="button" className="button button-secondary" onClick={() => setModal(false)}>Cancel</button><button className="button button-primary" disabled={busy}>{busy ? "Saving…" : editing ? "Save changes" : "Add product"}</button></div>
       </form>
     </Modal>}
