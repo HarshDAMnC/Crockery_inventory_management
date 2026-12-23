@@ -29,7 +29,7 @@ The application intentionally has no demo data and no public sign-up screen. Inv
 - Sale deletion restores stock. Sale editing restores the old line and deducts the replacement atomically.
 - Every sale stores a snapshot of its quantity type, actual unit price, customer name, and a generated line total.
 - A product price is the default unit price proposed when recording a new sale. Editing it never changes historical sales.
-- Product quantity types are pieces, bundles, or boxes. Existing stock and sales are migrated as pieces.
+- Product quantity types are pieces, bundles, or boxes. Existing stock and sales are migrated as pieces. These units are tracked separately; the app does not infer or apply a boxes/bundles-to-pieces conversion.
 - A product quantity type cannot be changed after it has sales history, preventing historical units and current stock from becoming ambiguous.
 - Product detail and stock edits happen in one transaction.
 - Products with sales history are archived rather than hard-deleted.
