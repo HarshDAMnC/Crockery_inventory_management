@@ -21,14 +21,14 @@ The SQL uses narrowly scoped SECURITY DEFINER functions for mutations. This is i
 
 ## 3. Configure authentication
 
-1. Open Authentication → Sign In / Providers.
-2. Ensure Email provider is enabled.
-3. Under Authentication → Settings, disable public sign-ups (invite-only access).
-4. Under Authentication → URL Configuration, set the Site URL to the frontend URL. During local development you may temporarily use http://localhost:5173.
-5. Add allowed redirect URLs for http://localhost:5173/** and your deployed frontend URL, such as https://your-frontend.vercel.app/**.
-6. Open Authentication → Users and invite/add each person who should use the store application. There is no public registration screen.
+1. Open Authentication → Sign In / Providers and ensure the Email provider is enabled.
+2. Keep public sign-ups disabled. The app has no public registration form; only accounts you create or invite can access the store.
+3. Under Authentication → URL Configuration, set the Site URL to the frontend URL. During local development you may temporarily use http://localhost:5173.
+4. Add allowed redirect URLs for http://localhost:5173/** and your deployed frontend URL, such as https://your-frontend.vercel.app/**.
+5. Create the store owner's login in Authentication → Users using the Dashboard's **Add user → Create new user** flow. Enter the owner's email address and set the password there. Ensure the account's email is confirmed before trying to sign in.
+6. For additional store users, use **Add user → Send invitation**. They will receive an email and complete their own account setup.
 
-If email confirmation is enabled, users must confirm their invited account before signing in. Configure SMTP if you need reliable production invitation and password-reset emails.
+If an account for the owner email already exists, do not create a duplicate. Use the Supabase Dashboard's user-management controls to update/reset that account's password and confirm its email. Supabase requires confirmed email identities to sign in when email confirmation is enabled.
 
 ### Optional Google sign-in
 
@@ -64,4 +64,4 @@ Never commit the populated .env or .env.local files.
 
 ## 6. First login
 
-Invite the owner account from Authentication → Users, then sign in on the React application using that account. Repeat the invite process for additional store users/devices. All authenticated invited users share the same store data.
+Open the React app, enter the owner's email and password, and sign in. The same account can be used on your devices. Additional users can be invited from Supabase Authentication → Users. All authenticated users share the same store data.

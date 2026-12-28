@@ -14,13 +14,13 @@ A private, multi-device inventory and sales manager built with React + Vite, Fas
 
 1. Create a Supabase project.
 2. Run all SQL files in supabase/migrations/ in filename order (001, 002, 003, then 004) using Supabase SQL Editor.
-3. Follow docs/supabase-setup.md to enable email sign-in, disable public sign-ups, invite store users, and check Realtime.
+3. Follow docs/supabase-setup.md to enable email/password sign-in, keep public sign-ups disabled, create the owner account, and check Realtime.
 4. Copy frontend/.env.example to frontend/.env.local and backend/.env.example to backend/.env. Fill in the Supabase Project URL and Publishable Key.
 5. Backend: create a Python virtual environment, install backend/requirements.txt, then run uvicorn main:app --reload from backend/.
 6. Frontend: install dependencies in frontend/ and run npm run dev.
-7. Open http://localhost:5173.
+7. Open http://localhost:5173 and sign in with the owner account created in Supabase.
 
-The application intentionally has no demo data and no public sign-up screen. Invite users from Supabase Authentication.
+The application intentionally has no public sign-up screen. Create owner and staff accounts from Supabase Authentication.
 
 ## Core inventory guarantees
 
