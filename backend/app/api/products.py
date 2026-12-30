@@ -52,7 +52,7 @@ async def create_product(payload: ProductCreate, user: dict[str, Any] = Depends(
         {
             "p_name": payload.name,
             "p_company_name": payload.company_name,
-            "p_quantity": payload.quantity,
+            "p_quantity": str(payload.quantity),
             "p_incoming_date": payload.incoming_date.isoformat(),
             "p_price": str(payload.price),
             "p_quantity_type": payload.quantity_type,
@@ -73,7 +73,7 @@ async def update_product(
             "p_product_id": str(product_id),
             "p_name": payload.name,
             "p_company_name": payload.company_name,
-            "p_quantity": payload.quantity,
+            "p_quantity_to_add": str(payload.quantity_to_add),
             "p_incoming_date": payload.incoming_date.isoformat(),
             "p_price": str(payload.price),
             "p_quantity_type": payload.quantity_type,
@@ -90,7 +90,7 @@ async def adjust_inventory(
 ) -> Any:
     return await rpc(
         "adjust_inventory",
-        {"p_product_id": str(product_id), "p_delta": payload.delta},
+        {"p_product_id": str(product_id), "p_delta": str(payload.delta)},
         user["_access_token"],
     )
 
