@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Edit3, Plus, Printer, RefreshCw, Search, ShoppingBag, Trash2 } from "lucide-react";
 import { api, getAllProducts } from "../services/api";
 import { date, dateTimeLocal, isoFromLocal, money, number } from "../utils/format";
@@ -10,6 +10,7 @@ import { printReport } from "../utils/print";
 const nowLocal = () => dateTimeLocal(new Date());
 const UNIT_SINGULAR = { pieces: "piece", bundles: "bundle", boxes: "box" };
 const freshForm = () => ({ product_id: "", quantity: "1", price: "0.00", customer_name: "", sold_at: nowLocal() });
+const freshBatchLine = (products, key) => ({ key, product_id: products[0]?.id || "", quantity: "1", price: String(products[0]?.price ?? "0.00") });
 
 export default function Sales() {
   const [items, setItems] = useState([]);
@@ -25,6 +26,10 @@ export default function Sales() {
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(freshForm());
+  const [batchItems, setBatchItems] = useState([]);
+  const [batchCustomerName, setBatchCustomerName] = useState("");
+  const [batchSoldAt, setBatchSoldAt] = useState(nowLocal());
+  const nextBatchKey = useRef(2);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
   const [error, setError] = useState("");
@@ -53,9 +58,12 @@ export default function Sales() {
 
   const selectedProduct = useMemo(() => products.find((p) => p.id === form.product_id), [products, form.product_id]);
   const openCreate = () => {
-    const first = products[0];
     setEditing(null);
-    setForm({ ...freshForm(), product_id: first?.id || "", price: String(first?.price ?? "0.00") });
+    nextBatchKey.current = 2;
+    setBatchItems([freshBatchLine(products, 1)]);
+    setBatchCustomerName("");
+    setBatchSoldAt(nowLocal());
+    setForm(freshForm());
     setModal(true);
   };
   const openEdit = (item) => {
@@ -80,24 +88,66 @@ export default function Sales() {
     return { ...current, [key]: value };
   });
 
+  function addBatchItem() {
+    if (batchItems.length >= 50) return;
+    setBatchItems((current) => [...current, freshBatchLine(products, nextBatchKey.current++)]);
+  }
+
+  function updateBatchItem(key, field, value) {
+    setBatchItems((current) => current.map((line) => {
+      if (line.key !== key) return line;
+      if (field === "product_id") {
+        const product = products.find((item) => item.id === value);
+        return { ...line, product_id: value, price: String(product?.price ?? "0.00") };
+      }
+      return { ...line, [field]: value };
+    }));
+  }
+
+  function removeBatchItem(key) {
+    setBatchItems((current) => current.length > 1 ? current.filter((line) => line.key !== key) : current);
+  }
+
   async function save(event) {
     event.preventDefault(); setBusy(true);
     try {
-      const quantity = Number(form.quantity);
-      const price = Number(form.price);
-      if (!Number.isInteger(quantity) || quantity <= 0) throw new Error("Enter a whole number greater than zero.");
-      if (!Number.isFinite(price) || price < 0) throw new Error("Enter a valid non-negative sale price.");
-      if (!form.product_id) throw new Error("Select a product.");
-      const payload = {
-        product_id: form.product_id,
-        quantity,
-        price: price.toFixed(2),
-        customer_name: form.customer_name.trim(),
-        sold_at: isoFromLocal(form.sold_at),
-      };
-      if (editing) await api.updateSale(editing.id, payload);
-      else await api.createSale(payload);
-      setToast({ message: editing ? "Sale updated and inventory reconciled." : "Sale recorded and stock deducted." });
+      if (editing) {
+        const quantityText = form.quantity.trim();
+        const quantity = Number(quantityText);
+        const price = Number(form.price);
+        if (!/^\\d+(?:\\.\\d{1,2})?$/.test(quantityText) || !Number.isFinite(quantity) || quantity <= 0) {
+          throw new Error("Enter a positive quantity with at most 2 decimal places.");
+        }
+        if (!Number.isFinite(price) || price < 0) throw new Error("Enter a valid non-negative sale price.");
+        if (!form.product_id) throw new Error("Select a product.");
+        await api.updateSale(editing.id, {
+          product_id: form.product_id,
+          quantity: quantity.toFixed(2),
+          price: price.toFixed(2),
+          customer_name: form.customer_name.trim(),
+          sold_at: isoFromLocal(form.sold_at),
+        });
+        setToast({ message: "Sale updated and inventory reconciled." });
+      } else {
+        if (!batchItems.length) throw new Error("Add at least one sale item.");
+        const items = batchItems.map((line) => {
+          const quantityText = line.quantity.trim();
+          const quantity = Number(quantityText);
+          const price = Number(line.price);
+          if (!line.product_id) throw new Error("Select a product for every sale item.");
+          if (!/^\\d+(?:\\.\\d{1,2})?$/.test(quantityText) || !Number.isFinite(quantity) || quantity <= 0) {
+            throw new Error("Every sale quantity must be positive with at most 2 decimal places.");
+          }
+          if (!Number.isFinite(price) || price < 0) throw new Error("Enter a valid non-negative price for every item.");
+          return { product_id: line.product_id, quantity: quantity.toFixed(2), price: price.toFixed(2) };
+        });
+        await api.createSalesBatch({
+          items,
+          customer_name: batchCustomerName.trim(),
+          sold_at: isoFromLocal(batchSoldAt),
+        });
+        setToast({ message: "All " + items.length + " sale items recorded atomically and stock updated." });
+      }
       setModal(false); await Promise.all([load(), loadProducts()]);
     } catch (err) { setToast({ type: "error", message: err.message }); }
     finally { setBusy(false); }
@@ -152,19 +202,40 @@ export default function Sales() {
           </tr>)}</tbody></table></div>}
       <div className="table-footer"><span>Showing {items.length ? (page - 1) * 30 + 1 : 0}–{(page - 1) * 30 + items.length} of {number(total)} transactions</span><div className="pagination no-print"><button className="button button-secondary" disabled={page <= 1 || loading} onClick={() => setPage((v) => v - 1)}>Previous</button><span>Page {page}</span><button className="button button-secondary" disabled={page * 30 >= total || loading} onClick={() => setPage((v) => v + 1)}>Next</button></div></div>
     </section>
-    {modal && <Modal title={editing ? "Edit sale" : "Record a sale"} description="The database checks stock and saves quantity, buyer and price in one transaction." onClose={() => setModal(false)}>
+    {modal && <Modal title={editing ? "Edit sale" : "Record multiple sales"} description={editing ? "The database restores and deducts stock atomically when this sale is edited." : "Add several products and submit them together. The database validates and saves every line in one transaction."} onClose={() => setModal(false)}>
       <form className="form-stack" onSubmit={save}>
-        <label>Product<select value={form.product_id} onChange={(e) => updateForm("product_id", e.target.value)} required><option value="">Select a product</option>{products.filter((p) => p.is_active !== false || (editing && editing.product_id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}{p.is_active === false ? " · Archived (existing sale)" : ` · ${number(p.quantity)} ${p.quantity_type || "pieces"} available`}</option>)}</select></label>
-        {selectedProduct && <div className={`stock-preview ${selectedProduct.quantity < Number(form.quantity) ? "stock-preview-low" : ""}`}><span>{selectedProduct.is_active === false ? "Archived product · existing sale only" : "Available now"}</span><strong>{selectedProduct.is_active === false ? "Archived" : <>{number(selectedProduct.quantity)} <small>{selectedProduct.quantity_type || "pieces"}</small></>}</strong></div>}
-        <label>Sold to (customer name)<input type="text" maxLength="180" value={form.customer_name} onChange={(e) => updateForm("customer_name", e.target.value)} placeholder="Customer / buyer name" /></label>
-        <div className="form-grid">
-          <label>Quantity sold ({selectedProduct?.quantity_type || "unit"})<input type="number" min="1" step="1" value={form.quantity} onChange={(e) => updateForm("quantity", e.target.value)} required /></label>
-          <label>Sale price per {UNIT_SINGULAR[selectedProduct?.quantity_type] || "unit"} (₹)<input type="number" min="0" step="0.01" value={form.price} onChange={(e) => updateForm("price", e.target.value)} required /></label>
-        </div>
-        <label>Sale date & time<input type="datetime-local" value={form.sold_at} onChange={(e) => updateForm("sold_at", e.target.value)} required /></label>
-        <div className="stock-preview"><span>Line total</span><strong>{money(Number(form.quantity || 0) * Number(form.price || 0))}</strong></div>
-        {selectedProduct && <p className="form-hint">After saving, available stock will be {Math.max(0, Number(selectedProduct.quantity) + (editing?.product_id === selectedProduct.id ? Number(editing.quantity) : 0) - Number(form.quantity))} {selectedProduct.quantity_type || "pieces"}, subject to the database’s final stock check. The saved sale price will not change if the product’s default price changes later.</p>}
-        <div className="modal-actions"><button type="button" className="button button-secondary" onClick={() => setModal(false)}>Cancel</button><button className="button button-primary" disabled={busy || !products.length}>{busy ? "Saving…" : editing ? "Save changes" : "Confirm sale"}</button></div>
+        {editing ? <>
+          <label>Product<select value={form.product_id} onChange={(e) => updateForm("product_id", e.target.value)} required><option value="">Select a product</option>{products.filter((p) => p.is_active !== false || (editing && editing.product_id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}{p.is_active === false ? " · Archived (existing sale)" : ` · ${number(p.quantity)} ${p.quantity_type || "pieces"} available`}</option>)}</select></label>
+          {selectedProduct && <div className={`stock-preview ${selectedProduct.quantity < Number(form.quantity) ? "stock-preview-low" : ""}`}><span>{selectedProduct.is_active === false ? "Archived product · existing sale only" : "Available now"}</span><strong>{selectedProduct.is_active === false ? "Archived" : <>{number(selectedProduct.quantity)} <small>{selectedProduct.quantity_type || "pieces"}</small></>}</strong></div>}
+          <label>Sold to (customer name)<input type="text" maxLength="180" value={form.customer_name} onChange={(e) => updateForm("customer_name", e.target.value)} placeholder="Customer / buyer name" /></label>
+          <div className="form-grid">
+            <label>Quantity sold ({selectedProduct?.quantity_type || "unit"})<input type="number" min="0.01" step="0.01" value={form.quantity} onChange={(e) => updateForm("quantity", e.target.value)} required /></label>
+            <label>Sale price per {UNIT_SINGULAR[selectedProduct?.quantity_type] || "unit"} (₹)<input type="number" min="0" step="0.01" value={form.price} onChange={(e) => updateForm("price", e.target.value)} required /></label>
+          </div>
+          <label>Sale date & time<input type="datetime-local" value={form.sold_at} onChange={(e) => updateForm("sold_at", e.target.value)} required /></label>
+          <div className="stock-preview"><span>Line total</span><strong>{money(Number(form.quantity || 0) * Number(form.price || 0))}</strong></div>
+        </> : <>
+          <label>Sold to (customer name)<input type="text" maxLength="180" value={batchCustomerName} onChange={(e) => setBatchCustomerName(e.target.value)} placeholder="Customer / buyer name" /></label>
+          <label>Sale date & time<input type="datetime-local" value={batchSoldAt} onChange={(e) => setBatchSoldAt(e.target.value)} required /></label>
+          <div className="form-section-heading"><strong>Sale items</strong><span className="muted-cell">{batchItems.length} / 50 items</span></div>
+          {batchItems.map((line, index) => {
+            const product = products.find((item) => item.id === line.product_id);
+            return <section className="panel form-stack" key={line.key} style={{ padding: "14px", gap: "12px" }}>
+              <div className="section-heading"><strong>Item {index + 1}</strong>{batchItems.length > 1 && <button type="button" className="icon-button small-icon danger-icon" onClick={() => removeBatchItem(line.key)} title="Remove item"><Trash2 size={15} /></button>}</div>
+              <label>Product<select value={line.product_id} onChange={(e) => updateBatchItem(line.key, "product_id", e.target.value)} required><option value="">Select a product</option>{products.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name} · {number(item.quantity)} {item.quantity_type || "pieces"} available</option>)}</select></label>
+              {product && <div className="stock-preview"><span>Available stock</span><strong>{number(product.quantity)} <small>{product.quantity_type || "pieces"}</small></strong></div>}
+              <div className="form-grid">
+                <label>Quantity ({product?.quantity_type || "unit"})<input type="number" min="0.01" step="0.01" value={line.quantity} onChange={(e) => updateBatchItem(line.key, "quantity", e.target.value)} required /></label>
+                <label>Price per {UNIT_SINGULAR[product?.quantity_type] || "unit"} (₹)<input type="number" min="0" step="0.01" value={line.price} onChange={(e) => updateBatchItem(line.key, "price", e.target.value)} required /></label>
+              </div>
+              <div className="form-hint">Line total: <strong>{money(Number(line.quantity || 0) * Number(line.price || 0))}</strong></div>
+            </section>;
+          })}
+          <button type="button" className="button button-secondary" onClick={addBatchItem} disabled={batchItems.length >= 50}><Plus size={16} /> Add another product</button>
+          <div className="stock-preview"><span>Grand total · {batchItems.length} sale items</span><strong>{money(batchItems.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.price || 0), 0))}</strong></div>
+          <p className="form-hint">All items share the same customer and sale time. The database checks combined quantities when a product appears more than once. If any item has insufficient stock, no item is saved and no stock is deducted.</p>
+        </>}
+        <div className="modal-actions"><button type="button" className="button button-secondary" onClick={() => setModal(false)}>Cancel</button><button className="button button-primary" disabled={busy || (!editing && !products.length)}>{busy ? "Saving…" : editing ? "Save changes" : "Confirm all sales"}</button></div>
       </form>
     </Modal>}
     {toast && <Toast toast={toast} />}
