@@ -55,3 +55,10 @@ From frontend/:
 4. Test login, product creation, sale creation, insufficient stock, sale deletion/restoration, Realtime between two browsers, and printing.
 
 The API remains independently protected by Supabase token validation; CORS is not an authentication mechanism.
+
+
+## Inventory quantity and low-stock settings
+
+Set `LOW_STOCK_THRESHOLD=50` in the backend Vercel project's Production and Preview environments, and `VITE_LOW_STOCK_THRESHOLD=50` in the frontend Vercel project's Production and Preview environments. Redeploy both projects after changing environment variables. These settings control the low-stock indicator and filter; they do not alter product quantities.
+
+Apply Supabase SQL migrations manually in filename order. In an existing project, confirm migrations 001–005 are already applied and back up the database before executing migration 006. A GitHub push or Vercel deployment does not execute these SQL files automatically.
