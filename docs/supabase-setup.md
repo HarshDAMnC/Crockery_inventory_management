@@ -13,7 +13,7 @@ Do not copy a Secret key (sb_secret_...) or legacy service_role key into the fro
 
 1. Open SQL Editor in the Supabase Dashboard.
 2. Create a new query for each SQL file in supabase/migrations, in filename order.
-3. Run 202612230001_initial_schema.sql, then 202612230002_atomic_product_update_and_months.sql, then 202612230003_remove_legacy_product_update.sql, then 202612230004_archived_sale_edit.sql.
+3. Run every migration in `supabase/migrations/` in filename order: 001, 002, 003, 004, 005, then 006. Migration 006 converts product and sale quantities to `NUMERIC(12,2)` and adds the atomic multi-item sales RPC. Do not skip an earlier migration.
 4. Verify all queries complete successfully.
 5. In Table Editor, confirm that products and sales exist. Exactly two application tables are created.
 
@@ -38,18 +38,24 @@ If email confirmation is enabled, users must confirm their invited account befor
 4. Paste the Google Client ID and Client Secret into the Supabase Google provider settings. Never place the Google Client Secret in the frontend or this repository.
 5. Set VITE_ENABLE_GOOGLE_AUTH=true in frontend/.env.local and in the frontend Vercel project's environment variables. Rebuild/redeploy the frontend.
 
-## 4. Realtime
+## 4. Decimal quantities and bulk sales
+
+Migration `202612300001_decimal_quantities_and_atomic_bulk_sales.sql` assumes migration 005 (pricing, customer name and quantity type columns) has already been applied. Before applying it to an existing production project, make a database backup and verify that migration 005 is present. The migration preserves existing integer quantities exactly when converting them to `NUMERIC(12,2)`, rebuilds the generated `total_amount` column, replaces integer RPC signatures with decimal signatures, and adds `create_sales_batch`. Run it once in the Supabase SQL Editor; it is not automatically applied by a GitHub push or Vercel deployment.
+
+The bulk sales RPC locks affected products in UUID order, sums duplicate product lines before checking stock, and writes all sale rows plus stock deductions in one database transaction. If any line fails validation or has insufficient stock, the whole RPC call rolls back.
+
+## 5. Realtime
 
 The migration adds public.products and public.sales to the supabase_realtime publication (if it exists) and sets replica identity to FULL. In Database → Publications, confirm supabase_realtime includes both tables. Realtime is used for change notifications; the UI then refetches canonical records from FastAPI.
 
-## 5. Configure local environment files
+## 6. Configure local environment files
 
 Copy frontend/.env.example to frontend/.env.local:
 
 - VITE_SUPABASE_URL = Project URL.
 - VITE_SUPABASE_PUBLISHABLE_KEY = Publishable key.
 - VITE_API_BASE_URL = http://localhost:8000.
-- VITE_LOW_STOCK_THRESHOLD = 5.
+- VITE_LOW_STOCK_THRESHOLD = 500.
 - VITE_STORE_NAME = store display name.
 
 Copy backend/.env.example to backend/.env:
@@ -62,6 +68,6 @@ Copy backend/.env.example to backend/.env:
 
 Never commit the populated .env or .env.local files.
 
-## 6. First login
+## 7. First login
 
 Invite the owner account from Authentication → Users, then sign in on the React application using that account. Repeat the invite process for additional store users/devices. All authenticated invited users share the same store data.
