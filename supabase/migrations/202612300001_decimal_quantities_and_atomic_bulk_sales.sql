@@ -154,7 +154,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
     v_product public.products;
 begin
@@ -200,7 +200,7 @@ begin
 
     return to_jsonb(v_product);
 end;
-$;
+$$;
 
 create function public.adjust_inventory(p_product_id uuid, p_delta numeric)
 returns jsonb
