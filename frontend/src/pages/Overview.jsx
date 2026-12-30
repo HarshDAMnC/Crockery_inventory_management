@@ -43,7 +43,7 @@ export default function Overview() {
       <Metric icon={Package} label="Active products" value={summary ? number(summary.total_active_products) : "—"} note="Product lines in your catalogue" />
       <Metric icon={Boxes} label="Stock by quantity type" value={summary ? `${number(stock.pieces)} / ${number(stock.bundles)} / ${number(stock.boxes)}` : "—"} note="Pieces · bundles · boxes" />
       <Metric icon={Wallet} label="Revenue this month" value={summary ? money(summary.revenue_this_month) : "—"} note={`${number(summary?.transactions_this_month)} transactions this month`} accent />
-      <Metric icon={TriangleAlert} label="Low stock items" value={summary ? number(summary.low_stock_count) : "—"} note={`At or below ${summary?.low_stock_threshold ?? 5} of that product’s unit`} warning={Number(summary?.low_stock_count) > 0} />
+      <Metric icon={TriangleAlert} label="Low stock items" value={summary ? number(summary.low_stock_count) : "—"} note={`At or below ${summary?.low_stock_threshold ?? 50} of that product’s unit`} warning={Number(summary?.low_stock_count) > 0} />
     </div>
     <section className="panel chart-panel print-area">
       <div className="section-heading"><div><span className="eyebrow">SALES ACTIVITY</span><h2>Monthly sales value</h2><p>Revenue from recorded sale prices · last six months</p></div><div className="month-select no-print"><CalendarDays size={14} /><input type="month" value={selectedMonth} max={currentMonth()} onChange={(event) => setSelectedMonth(event.target.value)} /></div></div>
