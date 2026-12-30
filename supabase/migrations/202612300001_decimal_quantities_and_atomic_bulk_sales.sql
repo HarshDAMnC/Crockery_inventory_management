@@ -138,6 +138,70 @@ begin
 end;
 $$;
 
+-- Backward-compatible overload for the currently deployed backend during
+-- the short migration/deployment window. The old application submits an
+-- absolute integer quantity in p_quantity; new code uses p_quantity_to_add.
+create function public.update_product(
+    p_product_id uuid,
+    p_name text,
+    p_company_name text,
+    p_quantity integer,
+    p_incoming_date date,
+    p_price numeric,
+    p_quantity_type text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+    v_product public.products;
+begin
+    if auth.uid() is null then
+        raise exception 'Authentication required' using errcode = '28000';
+    end if;
+    if p_name is null or length(trim(p_name)) = 0 then
+        raise exception 'Product name is required' using errcode = '22023';
+    end if;
+    if p_quantity is null or p_quantity < 0 then
+        raise exception 'Quantity cannot be negative' using errcode = '22023';
+    end if;
+    if p_price is null or p_price < 0 then
+        raise exception 'Price must be zero or greater' using errcode = '22023';
+    end if;
+    if p_quantity_type not in ('pieces', 'bundles', 'boxes') then
+        raise exception 'Quantity type must be pieces, bundles, or boxes' using errcode = '22023';
+    end if;
+
+    select * into v_product
+      from public.products
+     where id = p_product_id and is_active = true
+     for update;
+    if not found then
+        raise exception 'Product not found or archived' using errcode = 'P0002';
+    end if;
+
+    if p_quantity_type <> v_product.quantity_type
+       and exists (select 1 from public.sales where product_id = p_product_id) then
+        raise exception 'Quantity type cannot be changed after sales exist. Create a new product for a different unit type.'
+            using errcode = '22023';
+    end if;
+
+    update public.products
+       set name = trim(p_name),
+           company_name = coalesce(trim(p_company_name), ''),
+           quantity = p_quantity,
+           incoming_date = coalesce(p_incoming_date, current_date),
+           price = p_price,
+           quantity_type = p_quantity_type
+     where id = p_product_id
+     returning * into v_product;
+
+    return to_jsonb(v_product);
+end;
+$;
+
 create function public.adjust_inventory(p_product_id uuid, p_delta numeric)
 returns jsonb
 language plpgsql
@@ -559,6 +623,7 @@ $$;
 
 revoke all on function public.create_product(text, text, numeric, date, numeric, text) from public, anon;
 revoke all on function public.update_product(uuid, text, text, numeric, date, numeric, text) from public, anon;
+revoke all on function public.update_product(uuid, text, text, integer, date, numeric, text) from public, anon;
 revoke all on function public.adjust_inventory(uuid, numeric) from public, anon;
 revoke all on function public.create_sale(uuid, numeric, timestamptz, numeric, text) from public, anon;
 revoke all on function public.create_sales_batch(jsonb, text, timestamptz) from public, anon;
@@ -566,6 +631,7 @@ revoke all on function public.update_sale(uuid, uuid, numeric, timestamptz, nume
 
 grant execute on function public.create_product(text, text, numeric, date, numeric, text) to authenticated;
 grant execute on function public.update_product(uuid, text, text, numeric, date, numeric, text) to authenticated;
+grant execute on function public.update_product(uuid, text, text, integer, date, numeric, text) to authenticated;
 grant execute on function public.adjust_inventory(uuid, numeric) to authenticated;
 grant execute on function public.create_sale(uuid, numeric, timestamptz, numeric, text) to authenticated;
 grant execute on function public.create_sales_batch(jsonb, text, timestamptz) to authenticated;
