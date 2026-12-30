@@ -27,7 +27,7 @@ export default function Products() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
   const [error, setError] = useState("");
-  const lowThreshold = Number(import.meta.env.VITE_LOW_STOCK_THRESHOLD || 5);
+  const lowThreshold = Number(import.meta.env.VITE_LOW_STOCK_THRESHOLD || 50);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -64,7 +64,7 @@ export default function Products() {
     setForm({
       name: item.name,
       company_name: item.company_name || "",
-      quantity: String(item.quantity),
+      quantity: "0.00",
       quantity_type: item.quantity_type || "pieces",
       price: String(item.price ?? "0.00"),
       incoming_date: item.incoming_date,
@@ -76,24 +76,28 @@ export default function Products() {
   async function save(event) {
     event.preventDefault(); setBusy(true);
     try {
-      const quantity = Number(form.quantity);
+      const quantityText = form.quantity.trim();
+      const quantity = Number(quantityText);
       const price = Number(form.price);
-      if (!Number.isInteger(quantity) || quantity < 0) throw new Error("Enter a valid non-negative whole number for quantity.");
+      if (!/^\d+(?:\.\d{1,2})?$/.test(quantityText) || !Number.isFinite(quantity) || quantity < 0) {
+        throw new Error("Enter a non-negative quantity with at most 2 decimal places.");
+      }
       if (!Number.isFinite(price) || price < 0) throw new Error("Enter a valid non-negative product price.");
       if (!QUANTITY_TYPES.includes(form.quantity_type)) throw new Error("Choose pieces, bundles, or boxes.");
       const payload = {
         name: form.name.trim(),
         company_name: form.company_name.trim(),
-        quantity,
         quantity_type: form.quantity_type,
         price: price.toFixed(2),
         incoming_date: form.incoming_date,
       };
       if (!payload.name) throw new Error("Enter a product name.");
       if (editing) {
-        await api.updateProduct(editing.id, payload);
-        setToast({ message: "Product details, default price and stock updated." });
+        payload.quantity_to_add = quantity.toFixed(2);
+        const updated = await api.updateProduct(editing.id, payload);
+        setToast({ message: "Added " + quantity.toFixed(2) + " " + form.quantity_type + ". New stock: " + number(updated.quantity) + "." });
       } else {
+        payload.quantity = quantity.toFixed(2);
         await api.createProduct(payload);
         setToast({ message: "Product added to inventory." });
       }
@@ -143,19 +147,20 @@ export default function Products() {
           </tr>)}</tbody></table></div>}
       <div className="table-footer"><span>Showing {items.length ? (page - 1) * 30 + 1 : 0}–{(page - 1) * 30 + items.length} of {number(total)} products</span><div className="pagination no-print"><button className="button button-secondary" disabled={page <= 1 || loading} onClick={() => setPage((v) => v - 1)}>Previous</button><span>Page {page}</span><button className="button button-secondary" disabled={page * 30 >= total || loading} onClick={() => setPage((v) => v + 1)}>Next</button></div></div>
     </section>
-    {modal && <Modal title={editing ? "Edit product" : "Add a product"} description={editing ? "Update catalogue details, default price and current stock." : "Add a new line to your store inventory."} onClose={() => setModal(false)}>
+    {modal && <Modal title={editing ? "Edit product" : "Add a product"} description={editing ? "Update product details and add stock to the existing quantity. Stock is never overwritten." : "Add a new line to your store inventory."} onClose={() => setModal(false)}>
       <form className="form-stack" onSubmit={save}>
         <label>Product name<input value={form.name} onChange={(e) => updateForm("name", e.target.value)} placeholder="e.g. Dinner plate, 10 inch" required maxLength={180} autoFocus /></label>
         <label>Company / brand<input value={form.company_name} onChange={(e) => updateForm("company_name", e.target.value)} placeholder="e.g. La Opala" maxLength={180} /></label>
         <div className="form-grid">
-          <label>Available quantity<input type="number" min="0" step="1" value={form.quantity} onChange={(e) => updateForm("quantity", e.target.value)} required /></label>
+          <label>{editing ? "Additional stock to add" : "Opening quantity"}<input type="number" min="0" step="0.01" value={form.quantity} onChange={(e) => updateForm("quantity", e.target.value)} required /></label>
           <label>Quantity type<select value={form.quantity_type} onChange={(e) => updateForm("quantity_type", e.target.value)}>{QUANTITY_TYPES.map((type) => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}</select></label>
         </div>
         <div className="form-grid">
           <label>Default selling price per {UNIT_SINGULAR[form.quantity_type]} (₹)<input type="number" min="0" step="0.01" value={form.price} onChange={(e) => updateForm("price", e.target.value)} required /></label>
           <label>Incoming date<input type="date" value={form.incoming_date} onChange={(e) => updateForm("incoming_date", e.target.value)} required /></label>
         </div>
-        <p className="form-hint">Stock and price use the selected unit. Pieces, bundles and boxes are tracked separately; the app does not automatically convert between them. {editing ? "A product’s quantity type cannot be changed once it has sales history." : "Each saved sale keeps its own price even if this default changes later."}</p>
+        {editing && <div className="stock-preview"><span>Current stock → after addition</span><strong>{number(editing.quantity)} → {number(Number(editing.quantity) + (Number(form.quantity) || 0))} <small>{form.quantity_type}</small></strong></div>}
+        <p className="form-hint">Quantities support up to 2 decimal places. Stock and price use the selected unit. Pieces, bundles and boxes are tracked separately; the app does not automatically convert between them. {editing ? "The quantity entered above is added to the current database stock. A product’s quantity type cannot be changed once it has sales history." : "Each saved sale keeps its own price even if this default changes later."}</p>
         <div className="modal-actions"><button type="button" className="button button-secondary" onClick={() => setModal(false)}>Cancel</button><button className="button button-primary" disabled={busy}>{busy ? "Saving…" : editing ? "Save changes" : "Add product"}</button></div>
       </form>
     </Modal>}
