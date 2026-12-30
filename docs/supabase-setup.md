@@ -55,7 +55,7 @@ Copy frontend/.env.example to frontend/.env.local:
 - VITE_SUPABASE_URL = Project URL.
 - VITE_SUPABASE_PUBLISHABLE_KEY = Publishable key.
 - VITE_API_BASE_URL = http://localhost:8000.
-- VITE_LOW_STOCK_THRESHOLD = 500.
+- VITE_LOW_STOCK_THRESHOLD = 50.
 - VITE_STORE_NAME = store display name.
 
 Copy backend/.env.example to backend/.env:
@@ -63,7 +63,7 @@ Copy backend/.env.example to backend/.env:
 - SUPABASE_URL = same Project URL.
 - SUPABASE_PUBLISHABLE_KEY = same Publishable key.
 - ALLOWED_ORIGINS = http://localhost:5173.
-- LOW_STOCK_THRESHOLD = 5.
+- LOW_STOCK_THRESHOLD = 50.
 - STORE_TIMEZONE = Asia/Kolkata.
 
 Never commit the populated .env or .env.local files.
