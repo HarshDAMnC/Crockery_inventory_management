@@ -555,13 +555,7 @@ begin
 end;
 $$;
 
--- Restrict all RPCs to authenticated users, matching the existing security
--- model. Drop obsolete integer signatures and replace with decimal signatures.
-revoke all on function public.create_product(text, text, integer, date, numeric, text) from public, anon;
-revoke all on function public.update_product(uuid, text, text, integer, date, numeric, text) from public, anon;
-revoke all on function public.adjust_inventory(uuid, integer) from public, anon;
-revoke all on function public.create_sale(uuid, integer, timestamptz, numeric, text) from public, anon;
-revoke all on function public.update_sale(uuid, uuid, integer, timestamptz, numeric, text) from public, anon;
+-- Restrict all replacement RPCs to authenticated users; integer overloads were dropped above.
 
 revoke all on function public.create_product(text, text, numeric, date, numeric, text) from public, anon;
 revoke all on function public.update_product(uuid, text, text, numeric, date, numeric, text) from public, anon;
