@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query
 
 from app.core.security import get_current_user
 from app.database.supabase import exact_count, rpc, supabase_request
-from app.schemas.models import SaleCreate, SaleUpdate
+from app.schemas.models import SaleBatchCreate, SaleCreate, SaleUpdate
 
 router = APIRouter(prefix="/sales", tags=["sales"])
 SALE_SELECT = (
@@ -66,10 +66,31 @@ async def create_sale(payload: SaleCreate, user: dict[str, Any] = Depends(get_cu
         "create_sale",
         {
             "p_product_id": str(payload.product_id),
-            "p_quantity": payload.quantity,
+            "p_quantity": str(payload.quantity),
             "p_sold_at": payload.sold_at.isoformat(),
             "p_price": str(payload.price),
             "p_customer_name": payload.customer_name,
+        },
+        user["_access_token"],
+    )
+
+
+@router.post("/batch")
+async def create_sales_batch(payload: SaleBatchCreate, user: dict[str, Any] = Depends(get_current_user)) -> Any:
+    items = [
+        {
+            "product_id": str(item.product_id),
+            "quantity": str(item.quantity),
+            "price": str(item.price),
+        }
+        for item in payload.items
+    ]
+    return await rpc(
+        "create_sales_batch",
+        {
+            "p_items": items,
+            "p_customer_name": payload.customer_name,
+            "p_sold_at": payload.sold_at.isoformat(),
         },
         user["_access_token"],
     )
@@ -86,7 +107,7 @@ async def update_sale(
         {
             "p_sale_id": str(sale_id),
             "p_product_id": str(payload.product_id),
-            "p_quantity": payload.quantity,
+            "p_quantity": str(payload.quantity),
             "p_sold_at": payload.sold_at.isoformat(),
             "p_price": str(payload.price),
             "p_customer_name": payload.customer_name,

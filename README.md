@@ -13,7 +13,7 @@ A private, multi-device inventory and sales manager built with React + Vite, Fas
 ## Quick start
 
 1. Create a Supabase project.
-2. Run all SQL files in supabase/migrations/ in filename order (001, 002, 003, then 004) using Supabase SQL Editor.
+2. Run all SQL files in supabase/migrations/ in filename order (001 through 006), including the decimal quantity and atomic bulk-sales migration using Supabase SQL Editor.
 3. Follow docs/supabase-setup.md to enable email sign-in, disable public sign-ups, invite store users, and check Realtime.
 4. Copy frontend/.env.example to frontend/.env.local and backend/.env.example to backend/.env. Fill in the Supabase Project URL and Publishable Key.
 5. Backend: create a Python virtual environment, install backend/requirements.txt, then run uvicorn main:app --reload from backend/.
@@ -24,7 +24,9 @@ The application intentionally has no demo data and no public sign-up screen. Inv
 
 ## Core inventory guarantees
 
-- Sales creation, editing, and deletion run in PostgreSQL functions inside transactions.
+- Sales creation, editing, deletion, and multi-item sale batches run in PostgreSQL functions inside transactions.
+- Inventory quantities and sale quantities use `NUMERIC(12,2)` and support up to two decimal places.
+- Product edits add the entered stock to the database's current locked quantity; they never replace current stock.
 - Product rows are locked during stock changes, so simultaneous sales cannot oversell stock.
 - Sale deletion restores stock. Sale editing restores the old line and deducts the replacement atomically.
 - Product detail and stock edits happen in one transaction.
