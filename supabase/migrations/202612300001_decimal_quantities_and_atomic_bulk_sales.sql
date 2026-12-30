@@ -297,8 +297,11 @@ begin
          where id = v_need.product_id
          for update;
 
-        if not found or not v_product.is_active then
-            raise exception 'A selected product does not exist or is archived' using errcode = 'P0002';
+        if not found then
+            raise exception 'A selected product does not exist' using errcode = 'P0002';
+        end if;
+        if not v_product.is_active then
+            raise exception 'A selected product is archived' using errcode = 'P0002';
         end if;
         if v_product.quantity < v_need.required_quantity then
             raise exception 'Insufficient stock for %. Required %, available %.',
@@ -575,6 +578,7 @@ grant execute on function public.create_sales_batch(jsonb, text, timestamptz) to
 grant execute on function public.update_sale(uuid, uuid, numeric, timestamptz, numeric, text) to authenticated;
 grant execute on function public.delete_sale(uuid) to authenticated;
 grant execute on function public.get_dashboard_summary(integer) to authenticated;
+revoke all on function public.get_monthly_sales(date) from public, anon;
 grant execute on function public.get_monthly_sales(date) to authenticated;
 
 commit;
