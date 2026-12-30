@@ -27,6 +27,7 @@ export const api = {
   deleteProduct: (id) => request(`/api/products/${id}`, { method: "DELETE" }),
   sales: (filters = {}) => request(`/api/sales?${query(filters)}`),
   createSale: (body) => request("/api/sales", { method: "POST", body: JSON.stringify(body) }),
+  createSalesBatch: (body) => request("/api/sales/batch", { method: "POST", body: JSON.stringify(body) }),
   updateSale: (id, body) => request(`/api/sales/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   deleteSale: (id) => request(`/api/sales/${id}`, { method: "DELETE" }),
   summary: () => request("/api/dashboard/summary"),
