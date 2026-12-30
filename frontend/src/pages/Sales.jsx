@@ -115,7 +115,7 @@ export default function Sales() {
         const quantityText = form.quantity.trim();
         const quantity = Number(quantityText);
         const price = Number(form.price);
-        if (!/^\\d+(?:\\.\\d{1,2})?$/.test(quantityText) || !Number.isFinite(quantity) || quantity <= 0) {
+        if (!/^\d+(?:\.\d{1,2})?$/.test(quantityText) || !Number.isFinite(quantity) || quantity <= 0) {
           throw new Error("Enter a positive quantity with at most 2 decimal places.");
         }
         if (!Number.isFinite(price) || price < 0) throw new Error("Enter a valid non-negative sale price.");
@@ -135,7 +135,7 @@ export default function Sales() {
           const quantity = Number(quantityText);
           const price = Number(line.price);
           if (!line.product_id) throw new Error("Select a product for every sale item.");
-          if (!/^\\d+(?:\\.\\d{1,2})?$/.test(quantityText) || !Number.isFinite(quantity) || quantity <= 0) {
+          if (!/^\d+(?:\.\d{1,2})?$/.test(quantityText) || !Number.isFinite(quantity) || quantity <= 0) {
             throw new Error("Every sale quantity must be positive with at most 2 decimal places.");
           }
           if (!Number.isFinite(price) || price < 0) throw new Error("Enter a valid non-negative price for every item.");
